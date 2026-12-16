@@ -18,6 +18,8 @@ class MapScreen extends StatefulWidget {
 
 class _MapScreenState extends State<MapScreen> {
   final LayerHitNotifier<String> _hitNotifier = ValueNotifier(null);
+  final TextEditingController _waterNameController =
+      TextEditingController();
 
   List<Polygon<String>> _polygons = [];
   String? _selectedWaterId;
@@ -27,6 +29,12 @@ class _MapScreenState extends State<MapScreen> {
   bool _isWaterConfirmed = false;
   bool _isLoading = false;
   bool _watersVisible = false;
+
+  @override
+  void dispose() {
+    _waterNameController.dispose();
+    super.dispose();
+  }
 
   Future<void> _loadWaterBodies() async {
     if (_watersVisible || _isLoading) return;
@@ -148,6 +156,7 @@ class _MapScreenState extends State<MapScreen> {
       _selectedWaterName = selected.length > 1 && selected[1].isNotEmpty
           ? selected[1]
           : 'Водойма без назви';
+      _waterNameController.text = _selectedWaterName!;
       _polygons = _polygons.map((polygon) {
         final isSelected = polygon.hitValue?.startsWith('$_selectedWaterId|') ?? false;
         return Polygon<String>(
@@ -165,7 +174,16 @@ class _MapScreenState extends State<MapScreen> {
   }
 
   void _confirmWater() {
+    final waterName = _waterNameController.text.trim();
+    if (waterName.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Введіть назву водойми')),
+      );
+      return;
+    }
+
     setState(() {
+      _selectedWaterName = waterName;
       _isWaterConfirmed = true;
       _fishingPoint = null;
     });
@@ -380,11 +398,13 @@ class _MapScreenState extends State<MapScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        _selectedWaterName!,
-                        style: const TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.bold,
+                      TextField(
+                        controller: _waterNameController,
+                        enabled: !_isWaterConfirmed,
+                        decoration: const InputDecoration(
+                          labelText: 'Назва водойми для риболовлі',
+                          hintText: 'Введіть назву водойми',
+                          border: OutlineInputBorder(),
                         ),
                       ),
                       const SizedBox(height: 8),
