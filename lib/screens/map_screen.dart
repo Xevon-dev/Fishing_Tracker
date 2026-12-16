@@ -5,6 +5,10 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:flutter/services.dart';
 
+import '../data/tackle_store.dart';
+import '../models/tackle_set.dart';
+import 'profile_screen.dart';
+
 class MapScreen extends StatefulWidget {
   const MapScreen({super.key});
 
@@ -19,6 +23,7 @@ class _MapScreenState extends State<MapScreen> {
   String? _selectedWaterId;
   String? _selectedWaterName;
   LatLng? _fishingPoint;
+  List<TackleSet> _selectedTackleSets = [];
   bool _isWaterConfirmed = false;
   bool _isLoading = false;
   bool _watersVisible = false;
@@ -171,7 +176,124 @@ class _MapScreenState extends State<MapScreen> {
 
     setState(() {
       _fishingPoint = point;
+      _selectedTackleSets = [];
     });
+  }
+
+  Future<void> _chooseTackleSet() async {
+    final tackleStore = TackleStore.instance;
+
+    if (tackleStore.items.isEmpty) {
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => Scaffold(
+            appBar: AppBar(title: const Text('Мої снасті')),
+            body: const ProfileScreen(),
+          ),
+        ),
+      );
+
+      if (!mounted || tackleStore.items.isEmpty) return;
+    }
+
+    final selected = await showModalBottomSheet<List<TackleSet>>(
+      context: context,
+      builder: (context) {
+        final selectedIds = <String>{
+          ..._selectedTackleSets.map((tackleSet) => tackleSet.id),
+        };
+
+        return StatefulBuilder(
+          builder: (context, setSheetState) {
+            return SafeArea(
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.all(20),
+                    child: Text(
+                      'Оберіть комплекти-вудки',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  ...tackleStore.items.map(
+                    (tackleSet) => CheckboxListTile(
+                      value: selectedIds.contains(tackleSet.id),
+                      secondary: const Icon(Icons.phishing),
+                      title: Text(tackleSet.name),
+                      subtitle: Text(
+                        '${tackleSet.parameters.length} параметрів',
+                      ),
+                      onChanged: (value) {
+                        setSheetState(() {
+                          if (value == true) {
+                            selectedIds.add(tackleSet.id);
+                          } else {
+                            selectedIds.remove(tackleSet.id);
+                          }
+                        });
+                      },
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: () async {
+                            await Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => Scaffold(
+                                  appBar: AppBar(
+                                    title: const Text('Мої комплекти'),
+                                  ),
+                                  body: const ProfileScreen(),
+                                ),
+                              ),
+                            );
+                            setSheetState(() {});
+                          },
+                          icon: const Icon(Icons.add),
+                          label: const Text('Додати ще комплект'),
+                        ),
+                        const SizedBox(height: 8),
+                        ElevatedButton(
+                          onPressed: selectedIds.isEmpty
+                              ? null
+                              : () {
+                                  Navigator.pop(
+                                    context,
+                                    tackleStore.items
+                                        .where(
+                                          (tackleSet) =>
+                                              selectedIds.contains(
+                                                tackleSet.id,
+                                              ),
+                                        )
+                                        .toList(),
+                                  );
+                                },
+                          child: const Text('Підтвердити комплекти'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    if (selected != null) {
+      setState(() {
+        _selectedTackleSets = selected;
+      });
+    }
   }
 
   @override
@@ -274,10 +396,31 @@ class _MapScreenState extends State<MapScreen> {
                       else if (_fishingPoint == null)
                         const Text('Оберіть точку біля водойми на карті')
                       else
-                        Text(
-                          'Точка вибрана: '
-                          '${_fishingPoint!.latitude.toStringAsFixed(5)}, '
-                          '${_fishingPoint!.longitude.toStringAsFixed(5)}',
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Точка вибрана: '
+                              '${_fishingPoint!.latitude.toStringAsFixed(5)}, '
+                              '${_fishingPoint!.longitude.toStringAsFixed(5)}',
+                            ),
+                            const SizedBox(height: 8),
+                            ElevatedButton(
+                              onPressed: _chooseTackleSet,
+                              child: Text(
+                                _selectedTackleSets.isEmpty
+                                    ? 'Додати комплекти-вудки'
+                                    : 'Змінити комплекти-вудки',
+                              ),
+                            ),
+                            if (_selectedTackleSets.isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              const Text('Вибрані комплекти:'),
+                              ..._selectedTackleSets.map(
+                                (tackleSet) => Text('• ${tackleSet.name}'),
+                              ),
+                            ],
+                          ],
                         ),
                     ],
                   ),

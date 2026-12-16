@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../data/tackle_store.dart';
 import '../models/tackle_set.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -10,7 +11,7 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  final List<TackleSet> _tackleSets = [];
+  final TackleStore _tackleStore = TackleStore.instance;
 
   Future<void> _addTackleSet() async {
     final result = await Navigator.of(context).push<TackleSet>(
@@ -20,9 +21,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
 
     if (result != null) {
-      setState(() {
-        _tackleSets.add(result);
-      });
+      _tackleStore.add(result);
     }
   }
 
@@ -30,29 +29,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final result = await Navigator.of(context).push<TackleSet>(
       MaterialPageRoute(
         builder: (_) => TackleSetEditorScreen(
-          initialTackleSet: _tackleSets[index],
+          initialTackleSet: _tackleStore.items[index],
         ),
       ),
     );
 
     if (result != null) {
-      setState(() {
-        _tackleSets[index] = result;
-      });
+      _tackleStore.update(index, result);
     }
   }
 
   void _deleteTackleSet(int index) {
-    setState(() {
-      _tackleSets.removeAt(index);
-    });
+    _tackleStore.removeAt(index);
   }
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
+    return AnimatedBuilder(
+      animation: _tackleStore,
+      builder: (context, _) {
+        final tackleSets = _tackleStore.items;
+
+        return ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
         const Text(
           'Мій профіль',
           style: TextStyle(
@@ -75,7 +75,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        if (_tackleSets.isEmpty)
+        if (tackleSets.isEmpty)
           const Card(
             child: Padding(
               padding: EdgeInsets.all(20),
@@ -83,14 +83,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           )
         else
-          ..._tackleSets.asMap().entries.map(
+          ...tackleSets.asMap().entries.map(
                 (entry) => _TackleSetCard(
                   tackleSet: entry.value,
                   onEdit: () => _editTackleSet(entry.key),
                   onDelete: () => _deleteTackleSet(entry.key),
                 ),
               ),
-      ],
+          ],
+        );
+      },
     );
   }
 }
@@ -253,7 +255,7 @@ class _TackleSetEditorScreenState extends State<TackleSetEditorScreen> {
           TextField(
             controller: _nameController,
             decoration: const InputDecoration(
-              labelText: 'Назва комплекту / вудки',
+              labelText: 'Назва комплекту-вудки',
               hintText: 'Наприклад, Карпова вудка №1',
               border: OutlineInputBorder(),
             ),
