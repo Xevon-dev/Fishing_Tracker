@@ -1,9 +1,159 @@
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:flutter/services.dart';
 
-class MapScreen extends StatelessWidget {
+class MapScreen extends StatefulWidget {
   const MapScreen({super.key});
+
+  @override
+  State<MapScreen> createState() => _MapScreenState();
+}
+
+class _MapScreenState extends State<MapScreen> {
+  final LayerHitNotifier<String> _hitNotifier = ValueNotifier(null);
+
+  List<Polygon<String>> _polygons = [];
+  String? _selectedWaterId;
+  String? _selectedWaterName;
+  bool _isLoading = false;
+  bool _watersVisible = false;
+
+  Future<void> _loadWaterBodies() async {
+    if (_watersVisible || _isLoading) return;
+
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      final jsonString = await rootBundle.loadString(
+        'assets/geojson/water_bodies_lviv.geojson',
+      );
+      final geoJson = jsonDecode(jsonString) as Map<String, dynamic>;
+      final features = geoJson['features'] as List<dynamic>;
+      final polygons = <Polygon<String>>[];
+
+      for (final feature in features) {
+        final featureMap = feature as Map<String, dynamic>;
+        final geometry = featureMap['geometry'] as Map<String, dynamic>?;
+        if (geometry == null) continue;
+
+        final properties =
+            (featureMap['properties'] as Map<String, dynamic>?) ?? {};
+        final waterId = '${properties['@id'] ?? polygons.length}';
+        final name = '${properties['name:uk'] ?? properties['name'] ?? ''}';
+        final type = geometry['type'];
+        final coordinates = geometry['coordinates'];
+
+        if (type == 'Polygon') {
+          _addPolygon(
+            polygons,
+            coordinates as List<dynamic>,
+            waterId,
+            name,
+          );
+        } else if (type == 'MultiPolygon') {
+          for (final polygonCoordinates in coordinates as List<dynamic>) {
+            _addPolygon(
+              polygons,
+              polygonCoordinates as List<dynamic>,
+              waterId,
+              name,
+            );
+          }
+        }
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _polygons = polygons;
+        _watersVisible = true;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Не вдалося завантажити водойми')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
+  void _addPolygon(
+    List<Polygon<String>> polygons,
+    List<dynamic> rings,
+    String waterId,
+    String name,
+  ) {
+    if (rings.isEmpty) return;
+
+    List<LatLng> convertRing(dynamic ring) {
+      return (ring as List<dynamic>)
+          .map((point) {
+            final coordinates = point as List<dynamic>;
+            return LatLng(
+              (coordinates[1] as num).toDouble(),
+              (coordinates[0] as num).toDouble(),
+            );
+          })
+          .toList();
+    }
+
+    final outerRing = convertRing(rings.first);
+    if (outerRing.length < 3) return;
+
+    final holes = rings.length > 1
+        ? rings.skip(1).map(convertRing).toList()
+        : <List<LatLng>>[];
+
+    polygons.add(
+      Polygon<String>(
+        points: outerRing,
+        holePointsList: holes,
+        color: _selectedWaterId == waterId
+            ? Colors.green.withAlpha(180)
+            : Colors.blue.withAlpha(90),
+        borderColor: _selectedWaterId == waterId
+            ? Colors.green.shade900
+            : Colors.blue.shade700,
+        borderStrokeWidth: _selectedWaterId == waterId ? 3 : 1,
+        hitValue: '$waterId|$name',
+      ),
+    );
+  }
+
+  void _selectWater() {
+    final hitValues = _hitNotifier.value?.hitValues;
+    if (hitValues == null || hitValues.isEmpty) return;
+
+    final selected = hitValues.first.split('|');
+    setState(() {
+      _selectedWaterId = selected.first;
+      _selectedWaterName = selected.length > 1 && selected[1].isNotEmpty
+          ? selected[1]
+          : 'Водойма без назви';
+      _polygons = _polygons.map((polygon) {
+        final isSelected = polygon.hitValue?.startsWith('$_selectedWaterId|') ?? false;
+        return Polygon<String>(
+          points: polygon.points,
+          holePointsList: polygon.holePointsList,
+          hitValue: polygon.hitValue,
+          color: isSelected
+              ? Colors.green.withAlpha(180)
+              : Colors.blue.withAlpha(90),
+          borderColor: isSelected ? Colors.green.shade900 : Colors.blue.shade700,
+          borderStrokeWidth: isSelected ? 3 : 1,
+        );
+      }).toList();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -11,21 +161,73 @@ class MapScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Вибір водойми'),
       ),
-      body: FlutterMap(
-        options: const MapOptions(
-          initialCenter: LatLng(49.8397, 24.0297),
-          initialZoom: 8,
-        ),
+      body: Stack(
         children: [
-          TileLayer(
-            urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-            userAgentPackageName: 'com.example.fishtracker',
+          FlutterMap(
+            options: const MapOptions(
+              initialCenter: LatLng(49.8397, 24.0297),
+              initialZoom: 8,
+            ),
+            children: [
+              TileLayer(
+                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                userAgentPackageName: 'com.example.fishtracker',
+              ),
+              if (_watersVisible)
+                GestureDetector(
+                  onTap: _selectWater,
+                  child: PolygonLayer<String>(
+                    hitNotifier: _hitNotifier,
+                    polygons: _polygons,
+                  ),
+                ),
+              ExpandableAttributionLayer(
+                expandedBuilder: (context) => const Text(
+                  '© OpenStreetMap contributors',
+                ),
+              ),
+            ],
           ),
-          ExpandableAttributionLayer(
-            expandedBuilder: (context) => const Text(
-              '© OpenStreetMap contributors',
+          Positioned(
+            top: 16,
+            left: 16,
+            right: 16,
+            child: ElevatedButton.icon(
+              onPressed: _isLoading ? null : _loadWaterBodies,
+              icon: _isLoading
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.water),
+              label: Text(
+                _isLoading
+                    ? 'Завантаження водойм...'
+                    : _watersVisible
+                        ? 'Водойми показані'
+                        : 'Показати водойми',
+              ),
             ),
           ),
+          if (_selectedWaterName != null)
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 24,
+              child: Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(
+                    _selectedWaterName!,
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );
