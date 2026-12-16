@@ -18,6 +18,8 @@ class _MapScreenState extends State<MapScreen> {
   List<Polygon<String>> _polygons = [];
   String? _selectedWaterId;
   String? _selectedWaterName;
+  LatLng? _fishingPoint;
+  bool _isWaterConfirmed = false;
   bool _isLoading = false;
   bool _watersVisible = false;
 
@@ -136,6 +138,8 @@ class _MapScreenState extends State<MapScreen> {
     final selected = hitValues.first.split('|');
     setState(() {
       _selectedWaterId = selected.first;
+      _isWaterConfirmed = false;
+      _fishingPoint = null;
       _selectedWaterName = selected.length > 1 && selected[1].isNotEmpty
           ? selected[1]
           : 'Водойма без назви';
@@ -155,6 +159,21 @@ class _MapScreenState extends State<MapScreen> {
     });
   }
 
+  void _confirmWater() {
+    setState(() {
+      _isWaterConfirmed = true;
+      _fishingPoint = null;
+    });
+  }
+
+  void _selectFishingPoint(LatLng point) {
+    if (!_isWaterConfirmed) return;
+
+    setState(() {
+      _fishingPoint = point;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -164,9 +183,10 @@ class _MapScreenState extends State<MapScreen> {
       body: Stack(
         children: [
           FlutterMap(
-            options: const MapOptions(
+            options: MapOptions(
               initialCenter: LatLng(49.8397, 24.0297),
               initialZoom: 8,
+              onTap: (tapPosition, point) => _selectFishingPoint(point),
             ),
             children: [
               TileLayer(
@@ -180,6 +200,22 @@ class _MapScreenState extends State<MapScreen> {
                     hitNotifier: _hitNotifier,
                     polygons: _polygons,
                   ),
+                ),
+              if (_fishingPoint != null)
+                MarkerLayer(
+                  markers: [
+                    Marker(
+                      point: _fishingPoint!,
+                      width: 48,
+                      height: 48,
+                      alignment: Alignment.topCenter,
+                      child: const Icon(
+                        Icons.location_pin,
+                        color: Colors.red,
+                        size: 42,
+                      ),
+                    ),
+                  ],
                 ),
               ExpandableAttributionLayer(
                 expandedBuilder: (context) => const Text(
@@ -218,12 +254,32 @@ class _MapScreenState extends State<MapScreen> {
               child: Card(
                 child: Padding(
                   padding: const EdgeInsets.all(16),
-                  child: Text(
-                    _selectedWaterName!,
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _selectedWaterName!,
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      if (!_isWaterConfirmed)
+                        ElevatedButton(
+                          onPressed: _confirmWater,
+                          child: const Text('Обрати водойму'),
+                        )
+                      else if (_fishingPoint == null)
+                        const Text('Оберіть точку біля водойми на карті')
+                      else
+                        Text(
+                          'Точка вибрана: '
+                          '${_fishingPoint!.latitude.toStringAsFixed(5)}, '
+                          '${_fishingPoint!.longitude.toStringAsFixed(5)}',
+                        ),
+                    ],
                   ),
                 ),
               ),

@@ -1,12 +1,351 @@
 import 'package:material_ui/material_ui.dart';
 
-class ProfileScreen extends StatelessWidget {
+import '../models/tackle_set.dart';
+
+class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
   @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  final List<TackleSet> _tackleSets = [];
+
+  Future<void> _addTackleSet() async {
+    final result = await Navigator.of(context).push<TackleSet>(
+      MaterialPageRoute(
+        builder: (_) => const TackleSetEditorScreen(),
+      ),
+    );
+
+    if (result != null) {
+      setState(() {
+        _tackleSets.add(result);
+      });
+    }
+  }
+
+  Future<void> _editTackleSet(int index) async {
+    final result = await Navigator.of(context).push<TackleSet>(
+      MaterialPageRoute(
+        builder: (_) => TackleSetEditorScreen(
+          initialTackleSet: _tackleSets[index],
+        ),
+      ),
+    );
+
+    if (result != null) {
+      setState(() {
+        _tackleSets[index] = result;
+      });
+    }
+  }
+
+  void _deleteTackleSet(int index) {
+    setState(() {
+      _tackleSets.removeAt(index);
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return const Center(
-      child: Text('Профіль'),
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        const Text(
+          'Мій профіль',
+          style: TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 24),
+        ElevatedButton.icon(
+          onPressed: _addTackleSet,
+          icon: const Icon(Icons.add),
+          label: const Text('Додати комплект снастей'),
+        ),
+        const SizedBox(height: 24),
+        const Text(
+          'Мої комплекти',
+          style: TextStyle(
+            fontSize: 19,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 12),
+        if (_tackleSets.isEmpty)
+          const Card(
+            child: Padding(
+              padding: EdgeInsets.all(20),
+              child: Text('Комплектів снастей ще немає'),
+            ),
+          )
+        else
+          ..._tackleSets.asMap().entries.map(
+                (entry) => _TackleSetCard(
+                  tackleSet: entry.value,
+                  onEdit: () => _editTackleSet(entry.key),
+                  onDelete: () => _deleteTackleSet(entry.key),
+                ),
+              ),
+      ],
+    );
+  }
+}
+
+class _TackleSetCard extends StatelessWidget {
+  final TackleSet tackleSet;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+
+  const _TackleSetCard({
+    required this.tackleSet,
+    required this.onEdit,
+    required this.onDelete,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    tackleSet.name,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  onPressed: onEdit,
+                  icon: const Icon(Icons.edit_outlined),
+                ),
+                IconButton(
+                  onPressed: onDelete,
+                  icon: const Icon(Icons.delete_outline),
+                ),
+              ],
+            ),
+            const Divider(),
+            ...tackleSet.parameters.map(
+              (parameter) => Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Text('${parameter.name}: ${parameter.value}'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class TackleSetEditorScreen extends StatefulWidget {
+  final TackleSet? initialTackleSet;
+
+  const TackleSetEditorScreen({
+    super.key,
+    this.initialTackleSet,
+  });
+
+  @override
+  State<TackleSetEditorScreen> createState() => _TackleSetEditorScreenState();
+}
+
+class _TackleSetEditorScreenState extends State<TackleSetEditorScreen> {
+  late final TextEditingController _nameController;
+  final List<_ParameterControllers> _parameters = [];
+
+  @override
+  void initState() {
+    super.initState();
+    final tackleSet = widget.initialTackleSet;
+    _nameController = TextEditingController(text: tackleSet?.name ?? '');
+
+    for (final parameter in tackleSet?.parameters ?? <TackleParameter>[]) {
+      _parameters.add(
+        _ParameterControllers(
+          name: parameter.name,
+          value: parameter.value,
+        ),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    for (final parameter in _parameters) {
+      parameter.dispose();
+    }
+    super.dispose();
+  }
+
+  void _addParameter() {
+    setState(() {
+      _parameters.add(_ParameterControllers());
+    });
+  }
+
+  void _removeParameter(int index) {
+    final parameter = _parameters.removeAt(index);
+    parameter.dispose();
+    setState(() {});
+  }
+
+  void _save() {
+    final name = _nameController.text.trim();
+    if (name.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Введіть назву комплекту')),
+      );
+      return;
+    }
+
+    final parameters = _parameters
+        .map(
+          (parameter) => TackleParameter(
+            name: parameter.name.text.trim(),
+            value: parameter.value.text.trim(),
+          ),
+        )
+        .where((parameter) => parameter.name.isNotEmpty)
+        .toList();
+
+    Navigator.of(context).pop(
+      TackleSet(
+        id: widget.initialTackleSet?.id ?? DateTime.now().toIso8601String(),
+        name: name,
+        parameters: parameters,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          widget.initialTackleSet == null
+              ? 'Новий комплект'
+              : 'Редагувати комплект',
+        ),
+        actions: [
+          IconButton(
+            onPressed: _save,
+            icon: const Icon(Icons.check),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          TextField(
+            controller: _nameController,
+            decoration: const InputDecoration(
+              labelText: 'Назва комплекту / вудки',
+              hintText: 'Наприклад, Карпова вудка №1',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 24),
+          const Text(
+            'Параметри комплекту',
+            style: TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 12),
+          ..._parameters.asMap().entries.map(
+                (entry) => _ParameterFields(
+                  controllers: entry.value,
+                  onRemove: () => _removeParameter(entry.key),
+                ),
+              ),
+          OutlinedButton.icon(
+            onPressed: _addParameter,
+            icon: const Icon(Icons.add),
+            label: const Text('Додати параметр'),
+          ),
+          const SizedBox(height: 16),
+          ElevatedButton(
+            onPressed: _save,
+            child: const Text('Зберегти комплект'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ParameterControllers {
+  final TextEditingController name;
+  final TextEditingController value;
+
+  _ParameterControllers({String name = '', String value = ''})
+      : name = TextEditingController(text: name),
+        value = TextEditingController(text: value);
+
+  void dispose() {
+    name.dispose();
+    value.dispose();
+  }
+}
+
+class _ParameterFields extends StatelessWidget {
+  final _ParameterControllers controllers;
+  final VoidCallback onRemove;
+
+  const _ParameterFields({
+    required this.controllers,
+    required this.onRemove,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: TextField(
+              controller: controllers.name,
+              decoration: const InputDecoration(
+                labelText: 'Назва',
+                hintText: 'Насадка',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: TextField(
+              controller: controllers.value,
+              decoration: const InputDecoration(
+                labelText: 'Значення',
+                hintText: 'Стік',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ),
+          IconButton(
+            onPressed: onRemove,
+            icon: const Icon(Icons.remove_circle_outline),
+          ),
+        ],
+      ),
     );
   }
 }
