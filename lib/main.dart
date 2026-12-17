@@ -102,6 +102,7 @@ class _MainScreenState extends State<MainScreen> {
         return ActiveFishingScreen(
           session: session,
           tackleSets: _activeFishingStore.tackleSets,
+          waterPolygons: _activeFishingStore.waterPolygons,
           showScaffold: false,
         );
       case 2:

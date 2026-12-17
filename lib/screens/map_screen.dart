@@ -217,7 +217,18 @@ class _MapScreenState extends State<MapScreen> {
       startedAt: DateTime.now(),
     );
 
-    ActiveFishingStore.instance.start(session, _selectedTackleSets);
+    final selectedWaterPolygons = _polygons
+        .where(
+          (polygon) =>
+              polygon.hitValue?.startsWith('$_selectedWaterId|') ?? false,
+        )
+        .toList();
+
+    ActiveFishingStore.instance.start(
+      session,
+      _selectedTackleSets,
+      selectedWaterPolygons,
+    );
 
     Navigator.of(context).push(
       MaterialPageRoute(
