@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'screens/auth/login_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/map_screen.dart';
 import 'screens/profile_screen.dart';
@@ -17,13 +18,15 @@ class FishTrackerApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: ThemeData.dark(),
-      home: const MainScreen(),
+      home: const LoginScreen(),
     );
   }
 }
 
 class MainScreen extends StatefulWidget {
-  const MainScreen({super.key});
+  final String? username;
+
+  const MainScreen({super.key, this.username});
 
   @override
   State<MainScreen> createState() => _MainScreenState();
@@ -31,13 +34,6 @@ class MainScreen extends StatefulWidget {
 
 class _MainScreenState extends State<MainScreen> {
   int selectedIndex = 0;
-
-  final pages = const [
-    HomeScreen(),
-    MapScreen(),
-    SessionsScreen(),
-    ProfileScreen(),
-  ];
 
   @override
   Widget build(BuildContext context) {
@@ -54,7 +50,12 @@ class _MainScreenState extends State<MainScreen> {
           ),
         ],
       ),
-      body: pages[selectedIndex],
+      body: [
+        HomeScreen(username: widget.username),
+        const MapScreen(),
+        const SessionsScreen(),
+        ProfileScreen(username: widget.username),
+      ][selectedIndex],
       bottomNavigationBar: NavigationBar(
         selectedIndex: selectedIndex,
         onDestinationSelected: (index) {

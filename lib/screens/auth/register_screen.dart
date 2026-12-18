@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../main.dart';
 import '../../services/api_service.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -76,10 +77,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
         password: password,
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Реєстрація успішна')),
+      await _apiService.login(
+        username: username,
+        password: password,
       );
-      Navigator.of(context).pop();
+      if (!mounted) return;
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => MainScreen(username: username)),
+        (route) => false,
+      );
     } catch (error) {
       if (mounted) {
         setState(() => _errorMessage = error.toString().replaceFirst('Exception: ', ''));

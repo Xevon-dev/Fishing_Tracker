@@ -1,9 +1,35 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../services/api_service.dart';
 import 'map_screen.dart';
 
-class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key});
+class HomeScreen extends StatefulWidget {
+  final String? username;
+
+  const HomeScreen({super.key, this.username});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  String _username = 'рибалко';
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.username != null && widget.username!.isNotEmpty) {
+      _username = widget.username!;
+    } else {
+      _loadUsername();
+    }
+  }
+
+  Future<void> _loadUsername() async {
+    final username = await ApiService().getUsername();
+    if (!mounted || username == null || username.isEmpty) return;
+    setState(() => _username = username);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -12,8 +38,8 @@ class HomeScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Привіт, Ярославе!',
+          Text(
+            'Привіт, $_username!',
             style: TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.bold,

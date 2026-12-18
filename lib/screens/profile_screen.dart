@@ -2,9 +2,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/tackle_store.dart';
 import '../models/tackle_set.dart';
+import '../services/api_service.dart';
 
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key});
+  final String? username;
+
+  const ProfileScreen({super.key, this.username});
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -12,6 +15,23 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   final TackleStore _tackleStore = TackleStore.instance;
+  String _username = 'рибалко';
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.username != null && widget.username!.isNotEmpty) {
+      _username = widget.username!;
+    } else {
+      _loadUsername();
+    }
+  }
+
+  Future<void> _loadUsername() async {
+    final username = await ApiService().getUsername();
+    if (!mounted || username == null || username.isEmpty) return;
+    setState(() => _username = username);
+  }
 
   Future<void> _addTackleSet() async {
     final result = await Navigator.of(context).push<TackleSet>(
@@ -53,8 +73,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         return ListView(
           padding: const EdgeInsets.all(20),
           children: [
-        const Text(
-          'Мій профіль',
+        Text(
+          'Профіль: $_username',
           style: TextStyle(
             fontSize: 24,
             fontWeight: FontWeight.bold,

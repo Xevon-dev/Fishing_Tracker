@@ -72,6 +72,11 @@ class ApiService {
       key: 'refresh_token',
       value: data['refresh'],
     );
+
+    await storage.write(
+      key: 'username',
+      value: username,
+    );
   }
 
   Future<void> logout() async {
@@ -81,5 +86,9 @@ class ApiService {
 
   Future<String?> getAccessToken() {
     return storage.read(key: 'access_token');
+  }
+
+  Future<String?> getUsername() {
+    return storage.read(key: 'username');
   }
 }

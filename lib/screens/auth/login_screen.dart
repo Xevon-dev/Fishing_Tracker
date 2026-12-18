@@ -38,7 +38,9 @@ class _LoginScreenState extends State<LoginScreen> {
       );
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const MainScreen()),
+        MaterialPageRoute(
+          builder: (_) => MainScreen(username: _usernameController.text.trim()),
+        ),
       );
     } catch (_) {
       if (mounted) {
