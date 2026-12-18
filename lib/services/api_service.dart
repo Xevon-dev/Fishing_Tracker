@@ -9,6 +9,21 @@ class ApiService {
   static const FlutterSecureStorage storage =
       FlutterSecureStorage();
 
+  String _errorMessage(http.Response response) {
+    try {
+      final data = jsonDecode(response.body);
+      if (data is Map<String, dynamic>) {
+        return data.values.expand((value) {
+          if (value is List) return value.map((item) => item.toString());
+          return [value.toString()];
+        }).join('\n');
+      }
+    } catch (_) {
+      // Use the raw response when it is not JSON.
+    }
+    return 'Помилка сервера (${response.statusCode})';
+  }
+
   Future<void> register({
     required String username,
     required String email,
@@ -25,7 +40,7 @@ class ApiService {
     );
 
     if (response.statusCode != 201) {
-      throw Exception(response.body);
+      throw Exception(_errorMessage(response));
     }
   }
 
@@ -43,7 +58,7 @@ class ApiService {
     );
 
     if (response.statusCode != 200) {
-      throw Exception(response.body);
+      throw Exception(_errorMessage(response));
     }
 
     final data = jsonDecode(response.body);

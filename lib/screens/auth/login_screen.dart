@@ -1,9 +1,53 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../main.dart';
+import '../../services/api_service.dart';
 import 'register_screen.dart';
 
-class LoginScreen extends StatelessWidget {
+class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
+
+  @override
+  State<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends State<LoginScreen> {
+  final _usernameController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final _apiService = ApiService();
+  bool _isLoading = false;
+  String? _errorMessage;
+
+  @override
+  void dispose() {
+    _usernameController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _login() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      await _apiService.login(
+        username: _usernameController.text.trim(),
+        password: _passwordController.text,
+      );
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const MainScreen()),
+      );
+    } catch (_) {
+      if (mounted) {
+        setState(() => _errorMessage = 'Неправильний логін або пароль');
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -12,39 +56,33 @@ class LoginScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(24),
         children: [
-          const Text(
-            'Увійдіть у FishTracker',
-            style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-          ),
+          const Text('Увійдіть у FishTracker', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
           const SizedBox(height: 24),
-          const TextField(
-            keyboardType: TextInputType.emailAddress,
-            decoration: InputDecoration(
-              labelText: 'Email',
-              border: OutlineInputBorder(),
-            ),
+          TextField(
+            controller: _usernameController,
+            decoration: const InputDecoration(labelText: 'Ім’я користувача', border: OutlineInputBorder()),
           ),
           const SizedBox(height: 16),
-          const TextField(
+          TextField(
+            controller: _passwordController,
             obscureText: true,
-            decoration: InputDecoration(
-              labelText: 'Пароль',
-              border: OutlineInputBorder(),
-            ),
+            decoration: const InputDecoration(labelText: 'Пароль', border: OutlineInputBorder()),
           ),
+          if (_errorMessage != null) ...[
+            const SizedBox(height: 12),
+            Text(_errorMessage!, style: TextStyle(color: Colors.red)),
+          ],
           const SizedBox(height: 20),
           ElevatedButton(
-            onPressed: () {},
-            child: const Text('Увійти'),
+            onPressed: _isLoading ? null : _login,
+            child: Text(_isLoading ? 'Вхід...' : 'Увійти'),
           ),
           TextButton(
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const RegisterScreen(),
-                ),
-              );
-            },
+            onPressed: _isLoading
+                ? null
+                : () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const RegisterScreen()),
+                    ),
             child: const Text('Ще не маєте акаунта? Зареєструватися'),
           ),
         ],
