@@ -46,3 +46,11 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Django backend local files
+backend/.venv/
+backend/**/__pycache__/
+backend/.env
+backend/db.sqlite3
+backend/media/
+backend/staticfiles/
