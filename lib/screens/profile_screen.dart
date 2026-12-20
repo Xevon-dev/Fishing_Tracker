@@ -326,7 +326,6 @@ class _ParameterFields extends StatelessWidget {
               controller: controllers.name,
               decoration: const InputDecoration(
                 labelText: 'Назва',
-                hintText: 'Насадка',
                 border: OutlineInputBorder(),
               ),
             ),
@@ -337,7 +336,6 @@ class _ParameterFields extends StatelessWidget {
               controller: controllers.value,
               decoration: const InputDecoration(
                 labelText: 'Значення',
-                hintText: 'Стік',
                 border: OutlineInputBorder(),
               ),
             ),

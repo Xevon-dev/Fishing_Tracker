@@ -3,10 +3,15 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../data/active_fishing_store.dart';
+import '../data/tackle_store.dart';
 import '../models/active_fishing_session.dart';
+import '../models/neighbor_note.dart';
 import '../models/tackle_cast.dart';
 import '../models/tackle_set.dart';
+import '../widgets/catch_sheet.dart';
 import '../widgets/cast_tackle_sheet.dart';
+import 'neighbor_point_picker_screen.dart';
+import 'tackle_details_screen.dart';
 
 class ActiveFishingScreen extends StatelessWidget {
   final ActiveFishingSession session;
@@ -63,7 +68,10 @@ class ActiveFishingScreen extends StatelessWidget {
               final casts = ActiveFishingStore.instance.casts
                   .where((item) => item.tackleSetId == tackleSet.id)
                   .toList();
-              final TackleCast? cast = casts.isEmpty ? null : casts.first;
+              final TackleCast? cast = casts.isEmpty ? null : casts.last;
+              final catches = ActiveFishingStore.instance.catches
+                  .where((item) => item.tackleSetId == tackleSet.id)
+                  .toList();
               return Card(
                 child: Padding(
                   padding: const EdgeInsets.all(8),
@@ -78,13 +86,34 @@ class ActiveFishingScreen extends StatelessWidget {
                               : 'Закинута на ${cast.directionHour} год.',
                         ),
                         trailing: const Icon(Icons.chevron_right),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => TackleDetailsScreen(
+                              tackleSet: tackleSet,
+                              casts: casts,
+                              catches: catches,
+                            ),
+                          ),
+                        ),
+                      ),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton.icon(
+                          onPressed: () => _openCatchSheet(context, tackleSet),
+                          icon: const Icon(Icons.set_meal_outlined),
+                          label: const Text('Клюнуло'),
+                        ),
                       ),
                       Align(
                         alignment: Alignment.centerRight,
                         child: TextButton.icon(
                           onPressed: () => _openCastSheet(context, tackleSet),
                           icon: const Icon(Icons.near_me_outlined),
-                          label: const Text('Закинути цей комплект'),
+                          label: Text(
+                            cast == null
+                                ? 'Закинути цей комплект'
+                                : 'Перезакинути цей комплект',
+                          ),
                         ),
                       ),
                     ],
@@ -94,22 +123,76 @@ class ActiveFishingScreen extends StatelessWidget {
             },
           ),
           const SizedBox(height: 24),
+          OutlinedButton.icon(
+            onPressed: () => _addTackleToSession(context),
+            icon: const Icon(Icons.add),
+            label: const Text('Додати комплект до сесії'),
+          ),
           OutlinedButton(
-            onPressed: () {},
+            onPressed: () => _finishFishing(context),
             child: const Text('Завершити риболовлю'),
           ),
         ],
       ),
     );
 
-    if (!showScaffold) return content;
+    if (!showScaffold) {
+      return Column(
+        children: [
+          Expanded(child: content),
+          _neighborNotesButton(context),
+        ],
+      );
+    }
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Активна риболовля'),
       ),
       body: content,
+      floatingActionButton: FloatingActionButton.small(
+        onPressed: () => _openNeighborNoteSheet(context),
+        child: const Icon(Icons.add),
+      ),
     );
+  }
+
+  Widget _neighborNotesButton(BuildContext context) {
+    return Align(
+      alignment: Alignment.centerRight,
+      child: ElevatedButton.icon(
+        onPressed: () => _openNeighborNoteSheet(context),
+        icon: const Icon(Icons.add),
+        label: const Text('Нотатки про сусідів'),
+      ),
+    );
+  }
+
+  Future<void> _openNeighborNoteSheet(BuildContext context) async {
+    const neighborColors = [
+      Colors.blue,
+      Colors.orange,
+      Colors.purple,
+      Colors.teal,
+      Colors.pink,
+      Colors.amber,
+    ];
+    final color = neighborColors[
+      ActiveFishingStore.instance.neighborNotes.length % neighborColors.length
+    ];
+
+    final note = await Navigator.of(context).push<NeighborNote>(
+      MaterialPageRoute(
+        builder: (_) => NeighborPointPickerScreen(
+          myPoint: LatLng(session.latitude, session.longitude),
+          waterPolygons: waterPolygons,
+          neighborColor: color,
+          existingNotes: ActiveFishingStore.instance.neighborNotes,
+        ),
+      ),
+    );
+    if (!context.mounted || note == null) return;
+    ActiveFishingStore.instance.addNeighborNote(note);
   }
 
   Future<void> _openCastSheet(
@@ -131,6 +214,104 @@ class ActiveFishingScreen extends StatelessWidget {
     );
   }
 
+  Future<void> _openCatchSheet(
+    BuildContext context,
+    TackleSet tackleSet,
+  ) async {
+    final casts = ActiveFishingStore.instance.casts
+        .where((item) => item.tackleSetId == tackleSet.id)
+        .toList();
+    if (casts.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Спочатку закиньте цей комплект')),
+      );
+      return;
+    }
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => FractionallySizedBox(
+        heightFactor: 0.75,
+        child: CatchSheet(
+          tackleSet: tackleSet,
+          tackleCastId: casts.last.id,
+          onConfirmed: ActiveFishingStore.instance.addCatch,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _addTackleToSession(BuildContext context) async {
+    final currentIds = tackleSets.map((item) => item.id).toSet();
+    final available = TackleStore.instance.items
+        .where((item) => !currentIds.contains(item.id))
+        .toList();
+
+    if (available.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Немає нових комплектів для додавання')),
+      );
+      return;
+    }
+
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(20),
+              child: Text(
+                'Додати комплект до сесії',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+              ),
+            ),
+            ...available.map(
+              (tackleSet) => ListTile(
+                leading: const Icon(Icons.phishing),
+                title: Text(tackleSet.name),
+                onTap: () {
+                  ActiveFishingStore.instance.addTackleSet(tackleSet);
+                  Navigator.of(context).pop();
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _finishFishing(BuildContext context) async {
+    final shouldFinish = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Завершити риболовлю?'),
+        content: const Text(
+          'Після підтвердження сесія стане завершеною. Усі закиди та улови залишаться в історії.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Скасувати'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Підтвердити'),
+          ),
+        ],
+      ),
+    );
+
+    if (shouldFinish != true) return;
+    ActiveFishingStore.instance.finish();
+    if (showScaffold && context.mounted) {
+      Navigator.of(context).pop();
+    }
+  }
+
   Future<void> _openPointPreview(BuildContext context) async {
     final greenPolygons = waterPolygons
         .map(
@@ -147,9 +328,11 @@ class ActiveFishingScreen extends StatelessWidget {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder: (context) => FractionallySizedBox(
-        heightFactor: 0.5,
-        child: Column(
+      builder: (context) => AnimatedBuilder(
+        animation: ActiveFishingStore.instance,
+        builder: (context, _) => FractionallySizedBox(
+          heightFactor: 0.5,
+          child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
@@ -176,15 +359,60 @@ class ActiveFishingScreen extends StatelessWidget {
                     markers: [
                       Marker(
                         point: LatLng(session.latitude, session.longitude),
-                        width: 44,
-                        height: 44,
+                        width: 70,
+                        height: 82,
                         alignment: Alignment.topCenter,
-                        child: const Icon(
-                          Icons.location_pin,
-                          color: Colors.red,
-                          size: 40,
+                        child: const Column(
+                          children: [
+                            Text(
+                              'Я',
+                              style: TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                            Icon(
+                              Icons.location_pin,
+                              color: Colors.red,
+                              size: 40,
+                            ),
+                          ],
                         ),
                       ),
+                      ...ActiveFishingStore.instance.neighborNotes
+                          .asMap()
+                          .entries
+                          .map((entry) {
+                        const colors = [
+                          Colors.blue,
+                          Colors.orange,
+                          Colors.purple,
+                          Colors.teal,
+                          Colors.pink,
+                          Colors.amber,
+                        ];
+                        final note = entry.value;
+                        return Marker(
+                          point: LatLng(note.latitude, note.longitude),
+                          width: 100,
+                          height: 86,
+                          alignment: Alignment.topCenter,
+                          child: GestureDetector(
+                            onTap: () => _showNeighborNote(context, note),
+                            child: Column(
+                              children: [
+                                Text(
+                                  note.neighborName,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontWeight: FontWeight.bold),
+                                ),
+                                Icon(
+                                  Icons.location_pin,
+                                  color: colors[entry.key % colors.length],
+                                  size: 38,
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }),
                     ],
                   ),
                   ExpandableAttributionLayer(
@@ -196,8 +424,91 @@ class ActiveFishingScreen extends StatelessWidget {
               ),
             ),
           ],
+          ),
         ),
       ),
     );
+  }
+
+  Future<void> _showNeighborNote(
+    BuildContext context,
+    NeighborNote note,
+  ) async {
+    final nameController = TextEditingController(text: note.neighborName);
+    final textController = TextEditingController(text: note.text);
+
+    final action = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(note.neighborName),
+        content: Text(note.text.isEmpty ? 'Нотатка порожня' : note.text),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, 'delete'),
+            child: const Text('Видалити'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, 'edit'),
+            child: const Text('Редагувати'),
+          ),
+        ],
+      ),
+    );
+
+    if (!context.mounted) {
+      nameController.dispose();
+      textController.dispose();
+      return;
+    }
+
+    if (action == 'delete') {
+      ActiveFishingStore.instance.removeNeighborNote(note.id);
+    } else if (action == 'edit') {
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Редагувати нотатку'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameController,
+                decoration: const InputDecoration(labelText: 'Назва сусіда'),
+              ),
+              TextField(
+                controller: textController,
+                maxLines: 4,
+                decoration: const InputDecoration(labelText: 'Нотатка'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Скасувати'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                ActiveFishingStore.instance.updateNeighborNote(
+                  NeighborNote(
+                    id: note.id,
+                    neighborName: nameController.text.trim(),
+                    text: textController.text.trim(),
+                    latitude: note.latitude,
+                    longitude: note.longitude,
+                    createdAt: note.createdAt,
+                  ),
+                );
+                Navigator.pop(dialogContext);
+              },
+              child: const Text('Зберегти'),
+            ),
+          ],
+        ),
+      );
+    }
+
+    nameController.dispose();
+    textController.dispose();
   }
 }

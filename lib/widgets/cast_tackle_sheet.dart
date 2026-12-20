@@ -43,6 +43,7 @@ class _CastTackleSheetState extends State<CastTackleSheet> {
         latitude: widget.latitude,
         longitude: widget.longitude,
         castAt: DateTime.now(),
+        parameterSnapshot: List.unmodifiable(widget.tackleSet.parameters),
       ),
     );
     Navigator.of(context).pop();

@@ -1,3 +1,5 @@
+import 'tackle_set.dart';
+
 class TackleCast {
   final String id;
   final String tackleSetId;
@@ -5,6 +7,7 @@ class TackleCast {
   final double latitude;
   final double longitude;
   final DateTime castAt;
+  final List<TackleParameter> parameterSnapshot;
 
   const TackleCast({
     required this.id,
@@ -13,5 +16,6 @@ class TackleCast {
     required this.latitude,
     required this.longitude,
     required this.castAt,
+    required this.parameterSnapshot,
   });
 }
