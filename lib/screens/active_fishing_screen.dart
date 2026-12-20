@@ -5,6 +5,8 @@ import 'package:latlong2/latlong.dart';
 import '../data/active_fishing_store.dart';
 import '../data/tackle_store.dart';
 import '../models/active_fishing_session.dart';
+import '../models/catch_record.dart';
+import '../models/fishing_session_record.dart';
 import '../models/neighbor_note.dart';
 import '../models/tackle_cast.dart';
 import '../models/tackle_set.dart';
@@ -18,6 +20,7 @@ class ActiveFishingScreen extends StatelessWidget {
   final List<TackleSet> tackleSets;
   final List<Polygon<String>> waterPolygons;
   final bool showScaffold;
+  final FishingSessionRecord? historicalRecord;
 
   const ActiveFishingScreen({
     super.key,
@@ -25,7 +28,22 @@ class ActiveFishingScreen extends StatelessWidget {
     required this.tackleSets,
     this.waterPolygons = const [],
     this.showScaffold = true,
+    this.historicalRecord,
   });
+
+  List<TackleSet> get _displayTackleSets => historicalRecord?.tackleSets ?? tackleSets;
+  List<Polygon<String>> get _displayWaterPolygons => historicalRecord?.waterPolygons ?? waterPolygons;
+  List<TackleCast> get _displayCasts => historicalRecord?.casts ?? ActiveFishingStore.instance.casts;
+  List<CatchRecord> get _displayCatches => historicalRecord?.catches ?? ActiveFishingStore.instance.catches;
+  List<NeighborNote> get _displayNeighborNotes => historicalRecord?.neighborNotes ?? ActiveFishingStore.instance.neighborNotes;
+
+  String _dateTime(DateTime value) {
+    final day = value.day.toString().padLeft(2, '0');
+    final month = value.month.toString().padLeft(2, '0');
+    final hour = value.hour.toString().padLeft(2, '0');
+    final minute = value.minute.toString().padLeft(2, '0');
+    return '$day.$month.${value.year} $hour:$minute';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -46,6 +64,10 @@ class ActiveFishingScreen extends StatelessWidget {
             'Точка: ${session.latitude.toStringAsFixed(5)}, '
             '${session.longitude.toStringAsFixed(5)}',
           ),
+          const SizedBox(height: 4),
+          Text('Початок: ${_dateTime(session.startedAt)}'),
+          if (session.endedAt != null)
+            Text('Завершення: ${_dateTime(session.endedAt!)}'),
           Align(
             alignment: Alignment.centerLeft,
             child: IconButton(
@@ -63,13 +85,13 @@ class ActiveFishingScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          ...tackleSets.map(
+          ..._displayTackleSets.map(
             (tackleSet) {
-              final casts = ActiveFishingStore.instance.casts
+              final casts = _displayCasts
                   .where((item) => item.tackleSetId == tackleSet.id)
                   .toList();
               final TackleCast? cast = casts.isEmpty ? null : casts.last;
-              final catches = ActiveFishingStore.instance.catches
+              final catches = _displayCatches
                   .where((item) => item.tackleSetId == tackleSet.id)
                   .toList();
               return Card(
@@ -96,26 +118,28 @@ class ActiveFishingScreen extends StatelessWidget {
                           ),
                         ),
                       ),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: TextButton.icon(
-                          onPressed: () => _openCatchSheet(context, tackleSet),
-                          icon: const Icon(Icons.set_meal_outlined),
-                          label: const Text('Клюнуло'),
-                        ),
-                      ),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: TextButton.icon(
-                          onPressed: () => _openCastSheet(context, tackleSet),
-                          icon: const Icon(Icons.near_me_outlined),
-                          label: Text(
-                            cast == null
-                                ? 'Закинути цей комплект'
-                                : 'Перезакинути цей комплект',
+                      if (historicalRecord == null) ...[
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton.icon(
+                            onPressed: () => _openCatchSheet(context, tackleSet),
+                            icon: const Icon(Icons.set_meal_outlined),
+                            label: const Text('Клюнуло'),
                           ),
                         ),
-                      ),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton.icon(
+                            onPressed: () => _openCastSheet(context, tackleSet),
+                            icon: const Icon(Icons.near_me_outlined),
+                            label: Text(
+                              cast == null
+                                  ? 'Закинути цей комплект'
+                                  : 'Перезакинути цей комплект',
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -123,15 +147,17 @@ class ActiveFishingScreen extends StatelessWidget {
             },
           ),
           const SizedBox(height: 24),
-          OutlinedButton.icon(
-            onPressed: () => _addTackleToSession(context),
-            icon: const Icon(Icons.add),
-            label: const Text('Додати комплект до сесії'),
-          ),
-          OutlinedButton(
-            onPressed: () => _finishFishing(context),
-            child: const Text('Завершити риболовлю'),
-          ),
+          if (historicalRecord == null) ...[
+            OutlinedButton.icon(
+              onPressed: () => _addTackleToSession(context),
+              icon: const Icon(Icons.add),
+              label: const Text('Додати комплект до сесії'),
+            ),
+            OutlinedButton(
+              onPressed: () => _finishFishing(context),
+              child: const Text('Завершити риболовлю'),
+            ),
+          ],
         ],
       ),
     );
@@ -140,20 +166,24 @@ class ActiveFishingScreen extends StatelessWidget {
       return Column(
         children: [
           Expanded(child: content),
-          _neighborNotesButton(context),
+          if (historicalRecord == null) _neighborNotesButton(context),
         ],
       );
     }
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Активна риболовля'),
+        title: Text(
+          historicalRecord == null ? 'Активна риболовля' : 'Сесія',
+        ),
       ),
       body: content,
-      floatingActionButton: FloatingActionButton.small(
-        onPressed: () => _openNeighborNoteSheet(context),
-        child: const Icon(Icons.add),
-      ),
+      floatingActionButton: historicalRecord == null
+          ? FloatingActionButton.small(
+              onPressed: () => _openNeighborNoteSheet(context),
+              child: const Icon(Icons.add),
+            )
+          : null,
     );
   }
 
@@ -178,16 +208,16 @@ class ActiveFishingScreen extends StatelessWidget {
       Colors.amber,
     ];
     final color = neighborColors[
-      ActiveFishingStore.instance.neighborNotes.length % neighborColors.length
+      _displayNeighborNotes.length % neighborColors.length
     ];
 
     final note = await Navigator.of(context).push<NeighborNote>(
       MaterialPageRoute(
         builder: (_) => NeighborPointPickerScreen(
           myPoint: LatLng(session.latitude, session.longitude),
-          waterPolygons: waterPolygons,
+          waterPolygons: _displayWaterPolygons,
           neighborColor: color,
-          existingNotes: ActiveFishingStore.instance.neighborNotes,
+          existingNotes: _displayNeighborNotes,
         ),
       ),
     );
@@ -218,7 +248,7 @@ class ActiveFishingScreen extends StatelessWidget {
     BuildContext context,
     TackleSet tackleSet,
   ) async {
-    final casts = ActiveFishingStore.instance.casts
+    final casts = _displayCasts
         .where((item) => item.tackleSetId == tackleSet.id)
         .toList();
     if (casts.isEmpty) {
@@ -243,7 +273,7 @@ class ActiveFishingScreen extends StatelessWidget {
   }
 
   Future<void> _addTackleToSession(BuildContext context) async {
-    final currentIds = tackleSets.map((item) => item.id).toSet();
+    final currentIds = _displayTackleSets.map((item) => item.id).toSet();
     final available = TackleStore.instance.items
         .where((item) => !currentIds.contains(item.id))
         .toList();
@@ -313,7 +343,7 @@ class ActiveFishingScreen extends StatelessWidget {
   }
 
   Future<void> _openPointPreview(BuildContext context) async {
-    final greenPolygons = waterPolygons
+    final greenPolygons = _displayWaterPolygons
         .map(
           (polygon) => Polygon<String>(
             points: polygon.points,
@@ -376,7 +406,7 @@ class ActiveFishingScreen extends StatelessWidget {
                           ],
                         ),
                       ),
-                      ...ActiveFishingStore.instance.neighborNotes
+                      ..._displayNeighborNotes
                           .asMap()
                           .entries
                           .map((entry) {

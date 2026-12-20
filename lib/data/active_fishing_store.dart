@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_map/flutter_map.dart';
 
 import '../models/active_fishing_session.dart';
+import '../models/fishing_session_record.dart';
 import '../models/catch_record.dart';
 import '../models/neighbor_note.dart';
 import '../models/tackle_cast.dart';
@@ -18,6 +19,7 @@ class ActiveFishingStore extends ChangeNotifier {
   final List<TackleCast> casts = [];
   final List<CatchRecord> catches = [];
   final List<NeighborNote> neighborNotes = [];
+  final List<FishingSessionRecord> finishedSessions = [];
 
   bool get hasActiveFishing => session?.isActive ?? false;
 
@@ -77,7 +79,22 @@ class ActiveFishingStore extends ChangeNotifier {
   }
 
   void finish() {
-    session?.endedAt = DateTime.now();
+    final currentSession = session;
+    if (currentSession == null) return;
+
+    currentSession.endedAt = DateTime.now();
+    finishedSessions.insert(
+      0,
+      FishingSessionRecord(
+        session: currentSession,
+        tackleSets: List.unmodifiable(tackleSets),
+        waterPolygons: List.unmodifiable(waterPolygons),
+        casts: List.unmodifiable(casts),
+        catches: List.unmodifiable(catches),
+        neighborNotes: List.unmodifiable(neighborNotes),
+      ),
+    );
+    session = null;
     notifyListeners();
   }
 }
