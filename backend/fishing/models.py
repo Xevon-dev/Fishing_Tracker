@@ -2,6 +2,19 @@ from django.conf import settings
 from django.db import models
 
 
+class WaterBody(models.Model):
+    external_id = models.CharField(max_length=255, unique=True)
+    name = models.CharField(max_length=255, blank=True)
+    geometry = models.JSONField(default=dict)
+    properties = models.JSONField(default=dict, blank=True)
+    source = models.CharField(max_length=50, default='openstreetmap')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ('name', 'external_id')
+
+
 class TackleSet(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='tackle_sets')
     name = models.CharField(max_length=255)
