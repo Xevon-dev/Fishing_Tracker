@@ -47,6 +47,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
         name: result.name,
         parameters: result.parameters,
       );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Комплект збережено')),
+      );
     } catch (exception) {
       _showError(exception);
     }
@@ -64,6 +68,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (result == null) return;
     try {
       await _tackleStore.update(result);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Комплект збережено')),
+      );
     } catch (exception) {
       _showError(exception);
     }
@@ -157,7 +165,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 }
 
-class _TackleSetCard extends StatelessWidget {
+class _TackleSetCard extends StatefulWidget {
   final TackleSet tackleSet;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
@@ -169,19 +177,48 @@ class _TackleSetCard extends StatelessWidget {
   });
 
   @override
+  State<_TackleSetCard> createState() => _TackleSetCardState();
+}
+
+class _TackleSetCardState extends State<_TackleSetCard> {
+  bool _expanded = false;
+
+  Map<String, List<String>> _groupedParameters() {
+    final grouped = <String, List<String>>{};
+    for (final parameter in widget.tackleSet.parameters) {
+      final name = parameter.name.trim();
+      if (name.isEmpty) continue;
+      grouped.putIfAbsent(name, () => []).add(parameter.value.trim());
+    }
+    return grouped;
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final grouped = _groupedParameters();
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
+                IconButton(
+                  onPressed: () => setState(() => _expanded = !_expanded),
+                  tooltip: _expanded
+                      ? 'Згорнути параметри'
+                      : 'Показати параметри',
+                  icon: AnimatedRotation(
+                    turns: _expanded ? 0.5 : 0,
+                    duration: const Duration(milliseconds: 200),
+                    child: const Icon(Icons.keyboard_arrow_down),
+                  ),
+                ),
                 Expanded(
                   child: Text(
-                    tackleSet.name,
+                    widget.tackleSet.name,
                     style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
@@ -189,28 +226,49 @@ class _TackleSetCard extends StatelessWidget {
                   ),
                 ),
                 IconButton(
-                  onPressed: onEdit,
+                  onPressed: widget.onEdit,
                   icon: const Icon(Icons.edit_outlined),
                 ),
                 IconButton(
-                  onPressed: onDelete,
+                  onPressed: widget.onDelete,
                   icon: const Icon(Icons.delete_outline),
                 ),
               ],
             ),
-            const Divider(),
-            ...tackleSet.parameters.map(
-              (parameter) => Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Text('${parameter.name}: ${parameter.value}'),
+            if (_expanded) ...[
+              const Divider(height: 1),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (grouped.isEmpty)
+                      const Text(
+                        'Параметрів немає',
+                        style: TextStyle(color: Colors.white54),
+                      )
+                    else
+                      ...grouped.entries.map(
+                        (entry) => Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Text(
+                            '${entry.key}: '
+                            '${entry.value.where((value) => value.isNotEmpty).join(', ')}',
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
-            ),
+            ],
           ],
         ),
       ),
     );
   }
 }
+
+const Color _rowColor = Color(0xFF242424);
 
 class TackleSetEditorScreen extends StatefulWidget {
   final TackleSet? initialTackleSet;
@@ -226,7 +284,7 @@ class TackleSetEditorScreen extends StatefulWidget {
 
 class _TackleSetEditorScreenState extends State<TackleSetEditorScreen> {
   late final TextEditingController _nameController;
-  final List<_ParameterControllers> _parameters = [];
+  final List<_ParameterGroupControllers> _parameters = [];
 
   @override
   void initState() {
@@ -234,11 +292,17 @@ class _TackleSetEditorScreenState extends State<TackleSetEditorScreen> {
     final tackleSet = widget.initialTackleSet;
     _nameController = TextEditingController(text: tackleSet?.name ?? '');
 
+    final grouped = <String, List<String>>{};
     for (final parameter in tackleSet?.parameters ?? <TackleParameter>[]) {
+      final name = parameter.name.trim();
+      if (name.isEmpty) continue;
+      grouped.putIfAbsent(name, () => []).add(parameter.value);
+    }
+    for (final entry in grouped.entries) {
       _parameters.add(
-        _ParameterControllers(
-          name: parameter.name,
-          value: parameter.value,
+        _ParameterGroupControllers(
+          name: entry.key,
+          values: entry.value.isEmpty ? [''] : entry.value,
         ),
       );
     }
@@ -255,13 +319,26 @@ class _TackleSetEditorScreenState extends State<TackleSetEditorScreen> {
 
   void _addParameter() {
     setState(() {
-      _parameters.add(_ParameterControllers());
+      _parameters.add(_ParameterGroupControllers());
     });
   }
 
   void _removeParameter(int index) {
     final parameter = _parameters.removeAt(index);
     parameter.dispose();
+    setState(() {});
+  }
+
+  void _addValue(int index) {
+    setState(() {
+      _parameters[index].values.add(TextEditingController());
+    });
+  }
+
+  void _removeValue(int parameterIndex, int valueIndex) {
+    final values = _parameters[parameterIndex].values;
+    final value = values.removeAt(valueIndex);
+    value.dispose();
     setState(() {});
   }
 
@@ -274,15 +351,27 @@ class _TackleSetEditorScreenState extends State<TackleSetEditorScreen> {
       return;
     }
 
-    final parameters = _parameters
-        .map(
-          (parameter) => TackleParameter(
-            name: parameter.name.text.trim(),
-            value: parameter.value.text.trim(),
-          ),
-        )
-        .where((parameter) => parameter.name.isNotEmpty)
-        .toList();
+    final parameters = <TackleParameter>[];
+    for (final parameter in _parameters) {
+      final parameterName = parameter.name.text.trim();
+      if (parameterName.isEmpty) continue;
+      final values = parameter.values
+          .map((controller) => controller.text.trim())
+          .where((value) => value.isNotEmpty)
+          .toSet()
+          .toList();
+      if (values.isEmpty) {
+        parameters.add(
+          TackleParameter(name: parameterName, value: ''),
+        );
+      } else {
+        for (final value in values) {
+          parameters.add(
+            TackleParameter(name: parameterName, value: value),
+          );
+        }
+      }
+    }
 
     Navigator.of(context).pop(
       TackleSet(
@@ -314,10 +403,11 @@ class _TackleSetEditorScreenState extends State<TackleSetEditorScreen> {
         children: [
           TextField(
             controller: _nameController,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'Назва комплекту-вудки',
-              hintText: 'Наприклад, Карпова вудка №1',
-              border: OutlineInputBorder(),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
             ),
           ),
           const SizedBox(height: 24),
@@ -329,21 +419,37 @@ class _TackleSetEditorScreenState extends State<TackleSetEditorScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          ..._parameters.asMap().entries.map(
-                (entry) => _ParameterFields(
-                  controllers: entry.value,
-                  onRemove: () => _removeParameter(entry.key),
-                ),
+          if (_parameters.isEmpty)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 12),
+              child: Text(
+                'Параметрів ще немає.',
+                style: TextStyle(color: Colors.white54),
               ),
+            ),
+          ..._parameters.asMap().entries.map(
+            (entry) => _ParameterGroupCard(
+              key: ObjectKey(entry.value),
+              controllers: entry.value,
+              onRemove: () => _removeParameter(entry.key),
+              onAddValue: () => _addValue(entry.key),
+              onRemoveValue: (valueIndex) =>
+                  _removeValue(entry.key, valueIndex),
+            ),
+          ),
+          const SizedBox(height: 4),
           OutlinedButton.icon(
             onPressed: _addParameter,
             icon: const Icon(Icons.add),
             label: const Text('Додати параметр'),
           ),
-          const SizedBox(height: 16),
-          ElevatedButton(
-            onPressed: _save,
-            child: const Text('Зберегти комплект'),
+          const SizedBox(height: 20),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: _save,
+              child: const Text('Зберегти комплект'),
+            ),
           ),
         ],
       ),
@@ -351,61 +457,155 @@ class _TackleSetEditorScreenState extends State<TackleSetEditorScreen> {
   }
 }
 
-class _ParameterControllers {
-  final TextEditingController name;
-  final TextEditingController value;
-
-  _ParameterControllers({String name = '', String value = ''})
-      : name = TextEditingController(text: name),
-        value = TextEditingController(text: value);
-
-  void dispose() {
-    name.dispose();
-    value.dispose();
-  }
-}
-
-class _ParameterFields extends StatelessWidget {
-  final _ParameterControllers controllers;
+class _ParameterGroupCard extends StatefulWidget {
+  final _ParameterGroupControllers controllers;
   final VoidCallback onRemove;
+  final VoidCallback onAddValue;
+  final ValueChanged<int> onRemoveValue;
 
-  const _ParameterFields({
+  const _ParameterGroupCard({
+    super.key,
     required this.controllers,
     required this.onRemove,
+    required this.onAddValue,
+    required this.onRemoveValue,
   });
 
   @override
+  State<_ParameterGroupCard> createState() => _ParameterGroupCardState();
+}
+
+class _ParameterGroupCardState extends State<_ParameterGroupCard> {
+  late bool _expanded;
+
+  @override
+  void initState() {
+    super.initState();
+    _expanded = widget.controllers.name.text.trim().isEmpty;
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final controllers = widget.controllers;
+    final parameterName = controllers.name.text.trim();
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: TextField(
-              controller: controllers.name,
-              decoration: const InputDecoration(
-                labelText: 'Назва',
-                border: OutlineInputBorder(),
+      child: Material(
+        color: _rowColor,
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
+        child: _expanded
+            ? Padding(
+                padding: const EdgeInsets.fromLTRB(14, 8, 6, 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: controllers.name,
+                            decoration: const InputDecoration(
+                              labelText: 'Назва',
+                              border: InputBorder.none,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () => setState(() => _expanded = false),
+                          tooltip: 'Згорнути параметр',
+                          icon: const Icon(Icons.keyboard_arrow_up_rounded),
+                        ),
+                        IconButton(
+                          onPressed: widget.onRemove,
+                          tooltip: 'Видалити параметр',
+                          icon: const Icon(Icons.delete_outline),
+                        ),
+                      ],
+                    ),
+                    ...controllers.values.asMap().entries.map(
+                      (entry) => Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: entry.value,
+                              decoration: const InputDecoration(
+                                labelText: 'Значення',
+                                border: InputBorder.none,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: () => widget.onRemoveValue(entry.key),
+                            tooltip: 'Видалити значення',
+                            icon: const Icon(Icons.close),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: widget.onAddValue,
+                        icon: const Icon(Icons.add, size: 18),
+                        label: const Text('Додати значення'),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            : InkWell(
+                onTap: () => setState(() => _expanded = true),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 16,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          parameterName.isEmpty
+                              ? 'Новий параметр'
+                              : parameterName,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                      const Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        color: Colors.white70,
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: TextField(
-              controller: controllers.value,
-              decoration: const InputDecoration(
-                labelText: 'Значення',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ),
-          IconButton(
-            onPressed: onRemove,
-            icon: const Icon(Icons.remove_circle_outline),
-          ),
-        ],
       ),
     );
+  }
+}
+
+class _ParameterGroupControllers {
+  final TextEditingController name;
+  final List<TextEditingController> values;
+
+  _ParameterGroupControllers({
+    String name = '',
+    List<String> values = const [''],
+  })  : name = TextEditingController(text: name),
+        values = values
+            .map((value) => TextEditingController(text: value))
+            .toList();
+
+  void dispose() {
+    name.dispose();
+    for (final value in values) {
+      value.dispose();
+    }
   }
 }

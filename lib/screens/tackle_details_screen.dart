@@ -46,6 +46,26 @@ class _TackleDetailsScreenState extends State<TackleDetailsScreen> {
 
   String _time(DateTime value) => '${value.hour.toString().padLeft(2, '0')}:${value.minute.toString().padLeft(2, '0')}';
 
+  List<Widget> _parameterWidgets(List<TackleParameter> parameters) {
+    final grouped = <String, List<String>>{};
+    for (final parameter in parameters) {
+      final name = parameter.name.trim();
+      if (name.isEmpty) continue;
+      grouped.putIfAbsent(name, () => []).add(parameter.value.trim());
+    }
+    return grouped.entries
+        .map(
+          (entry) => ListTile(
+            dense: true,
+            title: Text(entry.key),
+            trailing: Text(
+              entry.value.where((value) => value.isNotEmpty).join(', '),
+            ),
+          ),
+        )
+        .toList();
+  }
+
   List<Widget> _catchWidgetsForCast(TackleCast cast) {
     final items = widget.catches
         .where((item) => item.tackleCastId == cast.id)
@@ -84,7 +104,7 @@ class _TackleDetailsScreenState extends State<TackleDetailsScreen> {
         children: [
           const Text('Параметри комплекту', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
-          ..._tackleSet.parameters.map((p) => ListTile(dense: true, title: Text(p.name), trailing: Text(p.value))),
+          ..._parameterWidgets(_tackleSet.parameters),
           const SizedBox(height: 20),
           const Text('Історія закидів', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
@@ -98,13 +118,7 @@ class _TackleDetailsScreenState extends State<TackleDetailsScreen> {
                 if (cast.parameterSnapshot.isEmpty)
                   const ListTile(title: Text('Параметрів не було'))
                 else
-                  ...cast.parameterSnapshot.map(
-                    (parameter) => ListTile(
-                      dense: true,
-                      title: Text(parameter.name),
-                      trailing: Text(parameter.value),
-                    ),
-                  ),
+                  ..._parameterWidgets(cast.parameterSnapshot),
                 const Divider(),
                 const ListTile(
                   dense: true,

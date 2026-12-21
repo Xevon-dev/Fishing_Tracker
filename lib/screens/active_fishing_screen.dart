@@ -467,7 +467,13 @@ class ActiveFishingScreen extends StatelessWidget {
                           children: [
                             Text(
                               'Я',
-                              style: TextStyle(fontWeight: FontWeight.bold),
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: Colors.black,
+                                shadows: [
+                                  Shadow(color: Colors.white, blurRadius: 3),
+                                ],
+                              ),
                             ),
                             Icon(
                               Icons.location_pin,
@@ -503,7 +509,13 @@ class ActiveFishingScreen extends StatelessWidget {
                                 Text(
                                   note.neighborName,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontWeight: FontWeight.bold),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.black,
+                                    shadows: [
+                                      Shadow(color: Colors.white, blurRadius: 3),
+                                    ],
+                                  ),
                                 ),
                                 Icon(
                                   Icons.location_pin,

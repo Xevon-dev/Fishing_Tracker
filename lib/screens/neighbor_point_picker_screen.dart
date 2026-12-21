@@ -129,11 +129,20 @@ class _NeighborPointPickerScreenState extends State<NeighborPointPickerScreen> {
                   Marker(
                     point: widget.myPoint,
                     width: 60,
-                    height: 78,
+                    height: 62,
                     alignment: Alignment.topCenter,
                     child: const Column(
                       children: [
-                        Text('Я', style: TextStyle(fontWeight: FontWeight.bold)),
+                        Text(
+                          'Я',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: Colors.black,
+                            shadows: [
+                              Shadow(color: Colors.white, blurRadius: 3),
+                            ],
+                          ),
+                        ),
                         Icon(Icons.location_pin, color: Colors.red, size: 38),
                       ],
                     ),
@@ -151,14 +160,20 @@ class _NeighborPointPickerScreenState extends State<NeighborPointPickerScreen> {
                     return Marker(
                       point: LatLng(note.latitude, note.longitude),
                       width: 110,
-                      height: 86,
+                      height: 64,
                       alignment: Alignment.topCenter,
                       child: Column(
                         children: [
                           Text(
                             note.neighborName,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontWeight: FontWeight.bold),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: Colors.black,
+                              shadows: [
+                                Shadow(color: Colors.white, blurRadius: 3),
+                              ],
+                            ),
                           ),
                           Icon(
                             Icons.location_pin,
