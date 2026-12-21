@@ -13,6 +13,7 @@ class FishingSessionRecord {
   final List<TackleCast> casts;
   final List<CatchRecord> catches;
   final List<NeighborNote> neighborNotes;
+  final Map<String, String> sessionTackleIds;
 
   const FishingSessionRecord({
     required this.session,
@@ -21,5 +22,6 @@ class FishingSessionRecord {
     required this.casts,
     required this.catches,
     required this.neighborNotes,
+    this.sessionTackleIds = const {},
   });
 }

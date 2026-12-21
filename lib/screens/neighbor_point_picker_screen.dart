@@ -9,6 +9,7 @@ class NeighborPointPickerScreen extends StatefulWidget {
   final List<Polygon<String>> waterPolygons;
   final Color neighborColor;
   final List<NeighborNote> existingNotes;
+  final double initialZoom;
 
   const NeighborPointPickerScreen({
     super.key,
@@ -16,6 +17,7 @@ class NeighborPointPickerScreen extends StatefulWidget {
     required this.waterPolygons,
     required this.neighborColor,
     required this.existingNotes,
+    this.initialZoom = 15,
   });
 
   @override
@@ -103,7 +105,7 @@ class _NeighborPointPickerScreenState extends State<NeighborPointPickerScreen> {
           FlutterMap(
             options: MapOptions(
               initialCenter: widget.myPoint,
-              initialZoom: 15,
+              initialZoom: widget.initialZoom,
               onTap: (_, point) {
                 if (_isInsideWater(point)) {
                   ScaffoldMessenger.of(context).showSnackBar(

@@ -33,8 +33,15 @@ class _TackleDetailsScreenState extends State<TackleDetailsScreen> {
       ),
     );
     if (result == null) return;
-    ActiveFishingStore.instance.updateTackleSet(result);
-    setState(() => _tackleSet = result);
+    try {
+      await ActiveFishingStore.instance.updateTackleSet(result);
+      if (mounted) setState(() => _tackleSet = result);
+    } catch (exception) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не вдалося зберегти комплект: $exception')),
+      );
+    }
   }
 
   String _time(DateTime value) => '${value.hour.toString().padLeft(2, '0')}:${value.minute.toString().padLeft(2, '0')}';

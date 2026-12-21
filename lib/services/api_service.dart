@@ -7,8 +7,7 @@ class ApiService {
   static const String baseUrl = 'http://127.0.0.1:8000/api/auth';
   static const String fishingBaseUrl = 'http://127.0.0.1:8000/api/fishing';
 
-  static const FlutterSecureStorage storage =
-      FlutterSecureStorage();
+  static const FlutterSecureStorage storage = FlutterSecureStorage();
 
   String _errorMessage(http.Response response) {
     try {
@@ -83,6 +82,7 @@ class ApiService {
   Future<void> logout() async {
     await storage.delete(key: 'access_token');
     await storage.delete(key: 'refresh_token');
+    await storage.delete(key: 'username');
   }
 
   Future<String?> getAccessToken() {
@@ -93,13 +93,42 @@ class ApiService {
     return storage.read(key: 'username');
   }
 
-  Future<Map<String, String>> _authorizedHeaders() async {
+  Future<bool> _refreshAccessToken() async {
+    final refreshToken = await storage.read(key: 'refresh_token');
+    if (refreshToken == null) return false;
+
+    final response = await http.post(
+      Uri.parse('$baseUrl/token/refresh/'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({'refresh': refreshToken}),
+    );
+
+    if (response.statusCode != 200) return false;
+
+    final data = jsonDecode(response.body);
+    await storage.write(key: 'access_token', value: data['access']);
+    return true;
+  }
+
+  Future<http.Response> _sendFishingRequest(
+    String method,
+    String path,
+    Map<String, dynamic>? body,
+  ) async {
     final token = await getAccessToken();
-    if (token == null) throw Exception('Користувач не авторизований');
-    return {
-      'Content-Type': 'application/json',
-      'Authorization': 'Bearer $token',
-    };
+    final client = http.Client();
+    try {
+      final request = http.Request(method, Uri.parse('$fishingBaseUrl/$path'));
+      request.headers['Content-Type'] = 'application/json';
+      if (token != null) {
+        request.headers['Authorization'] = 'Bearer $token';
+      }
+      if (body != null) request.body = jsonEncode(body);
+      final streamed = await client.send(request);
+      return await http.Response.fromStream(streamed);
+    } finally {
+      client.close();
+    }
   }
 
   Future<dynamic> _fishingRequest(
@@ -107,20 +136,17 @@ class ApiService {
     String path, {
     Map<String, dynamic>? body,
   }) async {
-    final headers = await _authorizedHeaders();
-    final request = http.Request(method, Uri.parse('$fishingBaseUrl/$path'));
-    request.headers.addAll(headers);
-    if (body != null) request.body = jsonEncode(body);
+    var response = await _sendFishingRequest(method, path, body);
 
-    final response = await http.Client().send(request);
-    final responseBody = await response.stream.bytesToString();
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw Exception(_errorMessage(
-        http.Response(responseBody, response.statusCode),
-      ));
+    if (response.statusCode == 401 && await _refreshAccessToken()) {
+      response = await _sendFishingRequest(method, path, body);
     }
-    if (responseBody.isEmpty) return null;
-    return jsonDecode(responseBody);
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception(_errorMessage(response));
+    }
+    if (response.body.isEmpty) return null;
+    return jsonDecode(response.body);
   }
 
   Future<List<dynamic>> getTackleSets() async {
@@ -153,8 +179,23 @@ class ApiService {
     return _fishingRequest('POST', 'sessions/', body: data);
   }
 
+  Future<dynamic> updateFishingSession(
+    String id,
+    Map<String, dynamic> data,
+  ) {
+    return _fishingRequest('PATCH', 'sessions/$id/', body: data);
+  }
+
+  Future<dynamic> deleteFishingSession(String id) {
+    return _fishingRequest('DELETE', 'sessions/$id/');
+  }
+
   Future<dynamic> createSessionTackle(Map<String, dynamic> data) {
     return _fishingRequest('POST', 'session-tackles/', body: data);
+  }
+
+  Future<dynamic> deleteSessionTackle(String id) {
+    return _fishingRequest('DELETE', 'session-tackles/$id/');
   }
 
   Future<dynamic> createCast(Map<String, dynamic> data) {
@@ -167,5 +208,16 @@ class ApiService {
 
   Future<dynamic> createNeighborNote(Map<String, dynamic> data) {
     return _fishingRequest('POST', 'neighbor-notes/', body: data);
+  }
+
+  Future<dynamic> updateNeighborNote(
+    String id,
+    Map<String, dynamic> data,
+  ) {
+    return _fishingRequest('PATCH', 'neighbor-notes/$id/', body: data);
+  }
+
+  Future<dynamic> deleteNeighborNote(String id) {
+    return _fishingRequest('DELETE', 'neighbor-notes/$id/');
   }
 }

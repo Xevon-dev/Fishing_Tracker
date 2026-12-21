@@ -31,8 +31,11 @@ class ActiveFishingScreen extends StatelessWidget {
     this.historicalRecord,
   });
 
-  List<TackleSet> get _displayTackleSets => historicalRecord?.tackleSets ?? tackleSets;
-  List<Polygon<String>> get _displayWaterPolygons => historicalRecord?.waterPolygons ?? waterPolygons;
+  List<TackleSet> get _displayTackleSets => historicalRecord?.tackleSets ??
+      ActiveFishingStore.instance.tackleSets;
+  List<Polygon<String>> get _displayWaterPolygons =>
+      historicalRecord?.waterPolygons ??
+      ActiveFishingStore.instance.waterPolygons;
   List<TackleCast> get _displayCasts => historicalRecord?.casts ?? ActiveFishingStore.instance.casts;
   List<CatchRecord> get _displayCatches => historicalRecord?.catches ?? ActiveFishingStore.instance.catches;
   List<NeighborNote> get _displayNeighborNotes => historicalRecord?.neighborNotes ?? ActiveFishingStore.instance.neighborNotes;
@@ -176,6 +179,14 @@ class ActiveFishingScreen extends StatelessWidget {
         title: Text(
           historicalRecord == null ? 'Активна риболовля' : 'Сесія',
         ),
+        actions: [
+          if (historicalRecord != null)
+            IconButton(
+              tooltip: 'Видалити сесію',
+              icon: const Icon(Icons.delete_outline),
+              onPressed: () => _deleteHistoricalSession(context),
+            ),
+        ],
       ),
       body: content,
       floatingActionButton: historicalRecord == null
@@ -218,11 +229,19 @@ class ActiveFishingScreen extends StatelessWidget {
           waterPolygons: _displayWaterPolygons,
           neighborColor: color,
           existingNotes: _displayNeighborNotes,
+          initialZoom: session.mapZoom,
         ),
       ),
     );
     if (!context.mounted || note == null) return;
-    ActiveFishingStore.instance.addNeighborNote(note);
+    try {
+      await ActiveFishingStore.instance.addNeighborNote(note);
+    } catch (exception) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не вдалося зберегти сусіда: $exception')),
+      );
+    }
   }
 
   Future<void> _openCastSheet(
@@ -302,9 +321,18 @@ class ActiveFishingScreen extends StatelessWidget {
               (tackleSet) => ListTile(
                 leading: const Icon(Icons.phishing),
                 title: Text(tackleSet.name),
-                onTap: () {
-                  ActiveFishingStore.instance.addTackleSet(tackleSet);
-                  Navigator.of(context).pop();
+                onTap: () async {
+                  try {
+                    await ActiveFishingStore.instance.addTackleSet(tackleSet);
+                    if (context.mounted) Navigator.of(context).pop();
+                  } catch (exception) {
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Не вдалося додати комплект: $exception'),
+                      ),
+                    );
+                  }
                 },
               ),
             ),
@@ -312,6 +340,40 @@ class ActiveFishingScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _deleteHistoricalSession(BuildContext context) async {
+    final shouldDelete = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Видалити сесію?'),
+        content: Text(
+          'Сесію «${session.waterName}» та всі її закиди, улови й нотатки буде видалено без можливості відновлення.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Скасувати'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Видалити'),
+          ),
+        ],
+      ),
+    );
+    if (shouldDelete != true || !context.mounted) return;
+
+    try {
+      await ActiveFishingStore.instance.deleteSession(session.id);
+    } catch (exception) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не вдалося видалити сесію: $exception')),
+      );
+      return;
+    }
+    if (context.mounted) Navigator.of(context).pop();
   }
 
   Future<void> _finishFishing(BuildContext context) async {
@@ -336,7 +398,15 @@ class ActiveFishingScreen extends StatelessWidget {
     );
 
     if (shouldFinish != true) return;
-    ActiveFishingStore.instance.finish();
+    try {
+      await ActiveFishingStore.instance.finish();
+    } catch (exception) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не вдалося завершити сесію: $exception')),
+      );
+      return;
+    }
     if (showScaffold && context.mounted) {
       Navigator.of(context).pop();
     }
@@ -376,7 +446,7 @@ class ActiveFishingScreen extends StatelessWidget {
               child: FlutterMap(
                 options: MapOptions(
                   initialCenter: LatLng(session.latitude, session.longitude),
-                  initialZoom: 15,
+                  initialZoom: session.mapZoom,
                 ),
                 children: [
                   TileLayer(
@@ -390,9 +460,10 @@ class ActiveFishingScreen extends StatelessWidget {
                       Marker(
                         point: LatLng(session.latitude, session.longitude),
                         width: 70,
-                        height: 82,
+                        height: 62,
                         alignment: Alignment.topCenter,
                         child: const Column(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
                               'Я',
@@ -422,11 +493,12 @@ class ActiveFishingScreen extends StatelessWidget {
                         return Marker(
                           point: LatLng(note.latitude, note.longitude),
                           width: 100,
-                          height: 86,
+                          height: 64,
                           alignment: Alignment.topCenter,
                           child: GestureDetector(
                             onTap: () => _showNeighborNote(context, note),
                             child: Column(
+                              mainAxisSize: MainAxisSize.min,
                               children: [
                                 Text(
                                   note.neighborName,
@@ -492,7 +564,14 @@ class ActiveFishingScreen extends StatelessWidget {
     }
 
     if (action == 'delete') {
-      ActiveFishingStore.instance.removeNeighborNote(note.id);
+      try {
+        await ActiveFishingStore.instance.removeNeighborNote(note.id);
+      } catch (exception) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Не вдалося видалити нотатку: $exception')),
+        );
+      }
     } else if (action == 'edit') {
       await showDialog<void>(
         context: context,
@@ -518,18 +597,27 @@ class ActiveFishingScreen extends StatelessWidget {
               child: const Text('Скасувати'),
             ),
             ElevatedButton(
-              onPressed: () {
-                ActiveFishingStore.instance.updateNeighborNote(
-                  NeighborNote(
-                    id: note.id,
-                    neighborName: nameController.text.trim(),
-                    text: textController.text.trim(),
-                    latitude: note.latitude,
-                    longitude: note.longitude,
-                    createdAt: note.createdAt,
-                  ),
-                );
-                Navigator.pop(dialogContext);
+              onPressed: () async {
+                try {
+                  await ActiveFishingStore.instance.updateNeighborNote(
+                    NeighborNote(
+                      id: note.id,
+                      neighborName: nameController.text.trim(),
+                      text: textController.text.trim(),
+                      latitude: note.latitude,
+                      longitude: note.longitude,
+                      createdAt: note.createdAt,
+                    ),
+                  );
+                  if (dialogContext.mounted) Navigator.pop(dialogContext);
+                } catch (exception) {
+                  if (!dialogContext.mounted) return;
+                  ScaffoldMessenger.of(dialogContext).showSnackBar(
+                    SnackBar(
+                      content: Text('Не вдалося зберегти нотатку: $exception'),
+                    ),
+                  );
+                }
               },
               child: const Text('Зберегти'),
             ),

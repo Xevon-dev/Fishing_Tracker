@@ -29,6 +29,8 @@ class FishingSession(models.Model):
     longitude = models.DecimalField(max_digits=9, decimal_places=6)
     started_at = models.DateTimeField()
     ended_at = models.DateTimeField(null=True, blank=True)
+    water_polygon = models.JSONField(default=list, blank=True)
+    map_zoom = models.FloatField(default=15)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

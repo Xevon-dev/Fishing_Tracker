@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'data/active_fishing_store.dart';
+import 'data/tackle_store.dart';
 import 'screens/active_fishing_screen.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/sessions_screen.dart';
+import 'services/api_service.dart';
 
 void main() {
   runApp(const FishTrackerApp());
@@ -36,6 +38,43 @@ class MainScreen extends StatefulWidget {
 class _MainScreenState extends State<MainScreen> {
   int selectedIndex = 0;
   final ActiveFishingStore _activeFishingStore = ActiveFishingStore.instance;
+  bool _loading = true;
+  String? _loadError;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadData();
+  }
+
+  Future<void> _loadData() async {
+    setState(() {
+      _loading = true;
+      _loadError = null;
+    });
+
+    try {
+      await TackleStore.instance.load();
+      await _activeFishingStore.load();
+    } catch (exception) {
+      _loadError = exception.toString();
+    } finally {
+      if (mounted) {
+        setState(() => _loading = false);
+      }
+    }
+  }
+
+  Future<void> _logout() async {
+    await ApiService().logout();
+    TackleStore.instance.clear();
+    _activeFishingStore.clear();
+    if (!mounted) return;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const LoginScreen()),
+      (route) => false,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -86,6 +125,39 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   Widget _buildPage() {
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (_loadError != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Не вдалося завантажити дані з сервера',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              Text(_loadError!, textAlign: TextAlign.center),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                onPressed: _loadData,
+                child: const Text('Повторити'),
+              ),
+              TextButton(
+                onPressed: _logout,
+                child: const Text('Вийти'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     switch (selectedIndex) {
       case 0:
         return HomeScreen(username: widget.username);
@@ -103,7 +175,10 @@ class _MainScreenState extends State<MainScreen> {
       case 2:
         return const SessionsScreen();
       case 3:
-        return ProfileScreen(username: widget.username);
+        return ProfileScreen(
+          username: widget.username,
+          onLogout: _logout,
+        );
       default:
         return HomeScreen(username: widget.username);
     }

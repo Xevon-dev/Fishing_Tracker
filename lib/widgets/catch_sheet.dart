@@ -6,7 +6,7 @@ import '../models/tackle_set.dart';
 class CatchSheet extends StatefulWidget {
   final TackleSet tackleSet;
   final String tackleCastId;
-  final ValueChanged<CatchRecord> onConfirmed;
+  final Future<void> Function(CatchRecord) onConfirmed;
 
   const CatchSheet({
     super.key,
@@ -23,6 +23,7 @@ class _CatchSheetState extends State<CatchSheet> {
   final _fishController = TextEditingController();
   final _weightController = TextEditingController();
   final _noteController = TextEditingController();
+  bool _isSaving = false;
 
   @override
   void dispose() {
@@ -32,7 +33,22 @@ class _CatchSheetState extends State<CatchSheet> {
     super.dispose();
   }
 
-  void _confirm() {
+  Future<void> _save(CatchRecord record) async {
+    setState(() => _isSaving = true);
+    try {
+      await widget.onConfirmed(record);
+      if (mounted) Navigator.of(context).pop();
+    } catch (exception) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не вдалося зберегти улов: $exception')),
+      );
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  Future<void> _confirm() async {
     final fishName = _fishController.text.trim();
     if (fishName.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -45,7 +61,7 @@ class _CatchSheetState extends State<CatchSheet> {
       _weightController.text.trim().replaceAll(',', '.'),
     );
 
-    widget.onConfirmed(
+    await _save(
       CatchRecord(
         id: DateTime.now().toIso8601String(),
         tackleSetId: widget.tackleSet.id,
@@ -56,11 +72,10 @@ class _CatchSheetState extends State<CatchSheet> {
         note: _noteController.text.trim(),
       ),
     );
-    Navigator.of(context).pop();
   }
 
-  void _fishEscaped() {
-    widget.onConfirmed(
+  Future<void> _fishEscaped() async {
+    await _save(
       CatchRecord(
         id: DateTime.now().toIso8601String(),
         tackleSetId: widget.tackleSet.id,
@@ -70,7 +85,6 @@ class _CatchSheetState extends State<CatchSheet> {
         fishEscaped: true,
       ),
     );
-    Navigator.of(context).pop();
   }
 
   @override
@@ -93,10 +107,13 @@ class _CatchSheetState extends State<CatchSheet> {
           const SizedBox(height: 12),
           TextField(controller: _noteController, maxLines: 3, decoration: const InputDecoration(labelText: 'Нотатка', border: OutlineInputBorder())),
           const SizedBox(height: 16),
-          ElevatedButton(onPressed: _confirm, child: const Text('Підтвердити клювання')),
+          ElevatedButton(
+            onPressed: _isSaving ? null : _confirm,
+            child: Text(_isSaving ? 'Збереження...' : 'Підтвердити клювання'),
+          ),
           const SizedBox(height: 8),
           OutlinedButton(
-            onPressed: _fishEscaped,
+            onPressed: _isSaving ? null : _fishEscaped,
             child: const Text('Зійшла риба'),
           ),
         ],

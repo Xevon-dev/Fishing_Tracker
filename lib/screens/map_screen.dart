@@ -7,7 +7,6 @@ import 'package:flutter/services.dart';
 
 import '../data/tackle_store.dart';
 import '../data/active_fishing_store.dart';
-import '../models/active_fishing_session.dart';
 import '../models/tackle_set.dart';
 import 'active_fishing_screen.dart';
 import 'profile_screen.dart';
@@ -32,6 +31,7 @@ class _MapScreenState extends State<MapScreen> {
   bool _isWaterConfirmed = false;
   bool _isLoading = false;
   bool _watersVisible = false;
+  double _currentZoom = 8;
 
   @override
   void dispose() {
@@ -201,21 +201,12 @@ class _MapScreenState extends State<MapScreen> {
     });
   }
 
-  void _startFishing() {
+  Future<void> _startFishing() async {
     if (_selectedWaterName == null ||
         _fishingPoint == null ||
         _selectedTackleSets.isEmpty) {
       return;
     }
-
-    final session = ActiveFishingSession(
-      id: DateTime.now().toIso8601String(),
-      waterName: _selectedWaterName!,
-      latitude: _fishingPoint!.latitude,
-      longitude: _fishingPoint!.longitude,
-      tackleSetIds: _selectedTackleSets.map((tackleSet) => tackleSet.id).toList(),
-      startedAt: DateTime.now(),
-    );
 
     final selectedWaterPolygons = _polygons
         .where(
@@ -224,17 +215,34 @@ class _MapScreenState extends State<MapScreen> {
         )
         .toList();
 
-    ActiveFishingStore.instance.start(
-      session,
-      _selectedTackleSets,
-      selectedWaterPolygons,
-    );
+    try {
+      await ActiveFishingStore.instance.start(
+        _selectedWaterName!,
+        _fishingPoint!.latitude,
+        _fishingPoint!.longitude,
+        _selectedTackleSets,
+        selectedWaterPolygons,
+        zoom: _currentZoom,
+      );
+    } catch (exception) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не вдалося створити сесію: $exception')),
+      );
+      return;
+    }
+
+    if (!mounted) return;
+    final store = ActiveFishingStore.instance;
+    final session = store.session;
+    if (session == null) return;
 
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => ActiveFishingScreen(
           session: session,
-          tackleSets: _selectedTackleSets,
+          tackleSets: store.tackleSets,
+          waterPolygons: store.waterPolygons,
         ),
       ),
     );
@@ -368,6 +376,9 @@ class _MapScreenState extends State<MapScreen> {
             options: MapOptions(
               initialCenter: LatLng(49.8397, 24.0297),
               initialZoom: 8,
+              onPositionChanged: (camera, _) {
+                _currentZoom = camera.zoom;
+              },
               onTap: (tapPosition, point) => _selectFishingPoint(point),
             ),
             children: [
@@ -377,7 +388,7 @@ class _MapScreenState extends State<MapScreen> {
               ),
               if (_watersVisible)
                 GestureDetector(
-                  onTap: _selectWater,
+                  onTap: _isWaterConfirmed ? null : _selectWater,
                   child: PolygonLayer<String>(
                     hitNotifier: _hitNotifier,
                     polygons: _polygons,

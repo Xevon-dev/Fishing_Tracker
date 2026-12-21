@@ -9,7 +9,7 @@ class CastTackleSheet extends StatefulWidget {
   final TackleSet tackleSet;
   final double latitude;
   final double longitude;
-  final ValueChanged<TackleCast> onCastConfirmed;
+  final Future<void> Function(TackleCast) onCastConfirmed;
 
   const CastTackleSheet({
     super.key,
@@ -25,8 +25,9 @@ class CastTackleSheet extends StatefulWidget {
 
 class _CastTackleSheetState extends State<CastTackleSheet> {
   int? _selectedHour;
+  bool _isSaving = false;
 
-  void _confirmCast() {
+  Future<void> _confirmCast() async {
     final hour = _selectedHour;
     if (hour == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -35,18 +36,28 @@ class _CastTackleSheetState extends State<CastTackleSheet> {
       return;
     }
 
-    widget.onCastConfirmed(
-      TackleCast(
-        id: DateTime.now().toIso8601String(),
-        tackleSetId: widget.tackleSet.id,
-        directionHour: hour,
-        latitude: widget.latitude,
-        longitude: widget.longitude,
-        castAt: DateTime.now(),
-        parameterSnapshot: List.unmodifiable(widget.tackleSet.parameters),
-      ),
-    );
-    Navigator.of(context).pop();
+    setState(() => _isSaving = true);
+    try {
+      await widget.onCastConfirmed(
+        TackleCast(
+          id: DateTime.now().toIso8601String(),
+          tackleSetId: widget.tackleSet.id,
+          directionHour: hour,
+          latitude: widget.latitude,
+          longitude: widget.longitude,
+          castAt: DateTime.now(),
+          parameterSnapshot: List.unmodifiable(widget.tackleSet.parameters),
+        ),
+      );
+      if (mounted) Navigator.of(context).pop();
+    } catch (exception) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не вдалося зберегти закид: $exception')),
+      );
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
   }
 
   @override
@@ -88,8 +99,8 @@ class _CastTackleSheetState extends State<CastTackleSheet> {
           SizedBox(
             width: double.infinity,
             child: ElevatedButton(
-              onPressed: _confirmCast,
-              child: const Text('Підтвердити закид'),
+              onPressed: _isSaving ? null : _confirmCast,
+              child: Text(_isSaving ? 'Збереження...' : 'Підтвердити закид'),
             ),
           ),
         ],

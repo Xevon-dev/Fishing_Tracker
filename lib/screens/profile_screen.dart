@@ -6,8 +6,9 @@ import '../services/api_service.dart';
 
 class ProfileScreen extends StatefulWidget {
   final String? username;
+  final Future<void> Function()? onLogout;
 
-  const ProfileScreen({super.key, this.username});
+  const ProfileScreen({super.key, this.username, this.onLogout});
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -40,8 +41,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
 
-    if (result != null) {
-      _tackleStore.add(result);
+    if (result == null) return;
+    try {
+      await _tackleStore.add(
+        name: result.name,
+        parameters: result.parameters,
+      );
+    } catch (exception) {
+      _showError(exception);
     }
   }
 
@@ -54,13 +61,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
 
-    if (result != null) {
-      _tackleStore.update(index, result);
+    if (result == null) return;
+    try {
+      await _tackleStore.update(result);
+    } catch (exception) {
+      _showError(exception);
     }
   }
 
-  void _deleteTackleSet(int index) {
-    _tackleStore.removeAt(index);
+  Future<void> _deleteTackleSet(int index) async {
+    final tackleSet = _tackleStore.items[index];
+    try {
+      await _tackleStore.remove(tackleSet.id);
+    } catch (exception) {
+      _showError(exception);
+    }
+  }
+
+  void _showError(Object exception) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(exception.toString())),
+    );
   }
 
   @override
@@ -73,43 +95,61 @@ class _ProfileScreenState extends State<ProfileScreen> {
         return ListView(
           padding: const EdgeInsets.all(20),
           children: [
-        Text(
-          'Профіль: $_username',
-          style: TextStyle(
-            fontSize: 24,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        const SizedBox(height: 24),
-        ElevatedButton.icon(
-          onPressed: _addTackleSet,
-          icon: const Icon(Icons.add),
-          label: const Text('Додати комплект снастей'),
-        ),
-        const SizedBox(height: 24),
-        const Text(
-          'Мої комплекти',
-          style: TextStyle(
-            fontSize: 19,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        const SizedBox(height: 12),
-        if (tackleSets.isEmpty)
-          const Card(
-            child: Padding(
-              padding: EdgeInsets.all(20),
-              child: Text('Комплектів снастей ще немає'),
+            Text(
+              'Профіль: $_username',
+              style: const TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+              ),
             ),
-          )
-        else
-          ...tackleSets.asMap().entries.map(
+            const SizedBox(height: 24),
+            if (_tackleStore.error != null) ...[
+              Text(
+                'Помилка збереження: ${_tackleStore.error}',
+                style: const TextStyle(color: Colors.red),
+              ),
+              const SizedBox(height: 12),
+            ],
+            ElevatedButton.icon(
+              onPressed: _addTackleSet,
+              icon: const Icon(Icons.add),
+              label: const Text('Додати комплект снастей'),
+            ),
+            const SizedBox(height: 24),
+            const Text(
+              'Мої комплекти',
+              style: TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (_tackleStore.loading && tackleSets.isEmpty)
+              const Center(child: CircularProgressIndicator())
+            else if (tackleSets.isEmpty)
+              const Card(
+                child: Padding(
+                  padding: EdgeInsets.all(20),
+                  child: Text('Комплектів снастей ще немає'),
+                ),
+              )
+            else
+              ...tackleSets.asMap().entries.map(
                 (entry) => _TackleSetCard(
                   tackleSet: entry.value,
                   onEdit: () => _editTackleSet(entry.key),
                   onDelete: () => _deleteTackleSet(entry.key),
                 ),
               ),
+            if (widget.onLogout != null) ...[
+              const SizedBox(height: 24),
+              const Divider(),
+              OutlinedButton.icon(
+                onPressed: widget.onLogout,
+                icon: const Icon(Icons.logout),
+                label: const Text('Вийти'),
+              ),
+            ],
           ],
         );
       },
@@ -246,7 +286,7 @@ class _TackleSetEditorScreenState extends State<TackleSetEditorScreen> {
 
     Navigator.of(context).pop(
       TackleSet(
-        id: widget.initialTackleSet?.id ?? DateTime.now().toIso8601String(),
+        id: widget.initialTackleSet?.id ?? '',
         name: name,
         parameters: parameters,
       ),

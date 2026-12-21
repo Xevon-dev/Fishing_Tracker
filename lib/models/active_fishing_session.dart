@@ -3,6 +3,7 @@ class ActiveFishingSession {
   final String waterName;
   final double latitude;
   final double longitude;
+  final double mapZoom;
   final List<String> tackleSetIds;
   final DateTime startedAt;
   DateTime? endedAt;
@@ -12,6 +13,7 @@ class ActiveFishingSession {
     required this.waterName,
     required this.latitude,
     required this.longitude,
+    this.mapZoom = 15,
     required this.tackleSetIds,
     required this.startedAt,
     this.endedAt,
