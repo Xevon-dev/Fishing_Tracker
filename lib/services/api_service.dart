@@ -4,8 +4,12 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
 class ApiService {
-  static const String baseUrl = 'http://127.0.0.1:8000/api/auth';
-  static const String fishingBaseUrl = 'http://127.0.0.1:8000/api/fishing';
+  static const String _apiBaseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'http://127.0.0.1:8000',
+  );
+  static const String baseUrl = '$_apiBaseUrl/api/auth';
+  static const String fishingBaseUrl = '$_apiBaseUrl/api/fishing';
 
   static const FlutterSecureStorage storage = FlutterSecureStorage();
 
