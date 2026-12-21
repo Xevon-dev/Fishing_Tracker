@@ -6,7 +6,10 @@ import 'package:latlong2/latlong.dart';
 import 'package:flutter/services.dart';
 
 import '../data/tackle_store.dart';
+import '../data/active_fishing_store.dart';
+import '../models/active_fishing_session.dart';
 import '../models/tackle_set.dart';
+import 'active_fishing_screen.dart';
 import 'profile_screen.dart';
 
 class MapScreen extends StatefulWidget {
@@ -196,6 +199,45 @@ class _MapScreenState extends State<MapScreen> {
       _fishingPoint = point;
       _selectedTackleSets = [];
     });
+  }
+
+  void _startFishing() {
+    if (_selectedWaterName == null ||
+        _fishingPoint == null ||
+        _selectedTackleSets.isEmpty) {
+      return;
+    }
+
+    final session = ActiveFishingSession(
+      id: DateTime.now().toIso8601String(),
+      waterName: _selectedWaterName!,
+      latitude: _fishingPoint!.latitude,
+      longitude: _fishingPoint!.longitude,
+      tackleSetIds: _selectedTackleSets.map((tackleSet) => tackleSet.id).toList(),
+      startedAt: DateTime.now(),
+    );
+
+    final selectedWaterPolygons = _polygons
+        .where(
+          (polygon) =>
+              polygon.hitValue?.startsWith('$_selectedWaterId|') ?? false,
+        )
+        .toList();
+
+    ActiveFishingStore.instance.start(
+      session,
+      _selectedTackleSets,
+      selectedWaterPolygons,
+    );
+
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ActiveFishingScreen(
+          session: session,
+          tackleSets: _selectedTackleSets,
+        ),
+      ),
+    );
   }
 
   Future<void> _chooseTackleSet() async {
@@ -438,6 +480,14 @@ class _MapScreenState extends State<MapScreen> {
                               const Text('Вибрані комплекти:'),
                               ..._selectedTackleSets.map(
                                 (tackleSet) => Text('• ${tackleSet.name}'),
+                              ),
+                              const SizedBox(height: 12),
+                              SizedBox(
+                                width: double.infinity,
+                                child: ElevatedButton(
+                                  onPressed: _startFishing,
+                                  child: const Text('Розпочати риболовлю'),
+                                ),
                               ),
                             ],
                           ],
