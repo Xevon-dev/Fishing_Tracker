@@ -1,4 +1,11 @@
 ﻿
+## Готовий APK
+
+[Завантажити FishTracker-demo.apk](https://github.com/Xevon-dev/Fishing_Tracker/releases/latest/download/FishTracker-demo.apk)
+
+APK збирається автоматично після кожного пушу в `demo/presentation` через GitHub Actions і працює з backend на Render. Для встановлення не потрібні Flutter, Python чи PostgreSQL – достатньо завантажити файл на Android-телефон і відкрити його (за потреби дозвольте встановлення з невідомих джерел).
+
+[Усі релізи](https://github.com/Xevon-dev/Fishing_Tracker/releases)
 
 ## Вимоги
 
