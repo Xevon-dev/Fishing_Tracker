@@ -35,13 +35,16 @@ jobs:
       - name: Build release APK
         run: flutter build apk --release --dart-define=API_BASE_URL=https://fishtracker-api.onrender.com
 
+      - name: Rename APK
+        run: cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/FishTracker-demo.apk
+
       - name: Publish APK to GitHub Releases
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete demo-apk --yes --cleanup-tag || true
           gh release create demo-apk \
-            "build/app/outputs/flutter-apk/app-release.apk#FishTracker-demo.apk" \
+            "build/app/outputs/flutter-apk/FishTracker-demo.apk" \
             --target "$GITHUB_SHA" \
             --title "FishTracker Demo APK" \
             --notes "Автоматична збірка APK з гілки \`demo/presentation\` (коміт \`$GITHUB_SHA\`)." \
