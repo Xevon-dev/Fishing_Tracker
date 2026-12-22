@@ -404,7 +404,7 @@ class _TackleSetEditorScreenState extends State<TackleSetEditorScreen> {
           TextField(
             controller: _nameController,
             decoration: InputDecoration(
-              labelText: 'Назва комплекту-вудки',
+              labelText: 'Назва комплекту',
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
               ),

@@ -21,6 +21,11 @@ class Command(BaseCommand):
             action='store_true',
             help='Delete existing imported water bodies before importing.',
         )
+        parser.add_argument(
+            '--skip-if-populated',
+            action='store_true',
+            help='Skip the import when all source features already exist.',
+        )
 
     def handle(self, *args, **options):
         source_path = options['file']
@@ -35,6 +40,19 @@ class Command(BaseCommand):
         features = payload.get('features')
         if not isinstance(features, list):
             raise CommandError('GeoJSON must contain a features array.')
+
+        if (
+            options['skip_if_populated']
+            and not options['replace']
+            and WaterBody.objects.filter(source='openstreetmap').count() >= len(features)
+        ):
+            self.stdout.write(
+                self.style.SUCCESS(
+                    f'Water bodies already imported: {WaterBody.objects.count()}. '
+                    'Skipping import.'
+                )
+            )
+            return
 
         if options['replace']:
             WaterBody.objects.all().delete()

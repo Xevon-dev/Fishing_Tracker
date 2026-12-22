@@ -63,11 +63,6 @@ class ActiveFishingScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          Text(
-            'Точка: ${session.latitude.toStringAsFixed(5)}, '
-            '${session.longitude.toStringAsFixed(5)}',
-          ),
-          const SizedBox(height: 4),
           Text('Початок: ${_dateTime(session.startedAt)}'),
           if (session.endedAt != null)
             Text('Завершення: ${_dateTime(session.endedAt!)}'),
@@ -81,7 +76,7 @@ class ActiveFishingScreen extends StatelessWidget {
           ),
           const SizedBox(height: 24),
           const Text(
-            'Комплекти-вудки',
+             'Комплекти',
             style: TextStyle(
               fontSize: 19,
               fontWeight: FontWeight.bold,

@@ -280,7 +280,7 @@ class _MapScreenState extends State<MapScreen> {
                   const Padding(
                     padding: EdgeInsets.all(20),
                     child: Text(
-                      'Оберіть комплекти-вудки',
+                      'Оберіть комплекти',
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
@@ -482,8 +482,8 @@ class _MapScreenState extends State<MapScreen> {
                               onPressed: _chooseTackleSet,
                               child: Text(
                                 _selectedTackleSets.isEmpty
-                                    ? 'Додати комплекти-вудки'
-                                    : 'Змінити комплекти-вудки',
+                              ? 'Додати комплекти'
+                              : 'Змінити комплекти',
                               ),
                             ),
                             if (_selectedTackleSets.isNotEmpty) ...[
