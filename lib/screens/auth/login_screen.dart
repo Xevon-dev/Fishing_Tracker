@@ -16,6 +16,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _passwordController = TextEditingController();
   final _apiService = ApiService();
   bool _isLoading = false;
+  bool _showPassword = false;
   String? _errorMessage;
 
   @override
@@ -67,8 +68,18 @@ class _LoginScreenState extends State<LoginScreen> {
           const SizedBox(height: 16),
           TextField(
             controller: _passwordController,
-            obscureText: true,
-            decoration: const InputDecoration(labelText: 'Пароль', border: OutlineInputBorder()),
+            obscureText: !_showPassword,
+            decoration: InputDecoration(
+              labelText: 'Пароль',
+              border: const OutlineInputBorder(),
+              suffixIcon: IconButton(
+                onPressed: () => setState(() => _showPassword = !_showPassword),
+                icon: Icon(
+                  _showPassword ? Icons.visibility_off : Icons.visibility,
+                ),
+                tooltip: _showPassword ? 'Сховати пароль' : 'Показати пароль',
+              ),
+            ),
           ),
           if (_errorMessage != null) ...[
             const SizedBox(height: 12),

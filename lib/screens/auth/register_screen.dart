@@ -17,6 +17,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _confirmPasswordController = TextEditingController();
   final _apiService = ApiService();
   bool _isLoading = false;
+  bool _showPassword = false;
+  bool _showConfirmPassword = false;
   String? _errorMessage;
 
   @override
@@ -34,30 +36,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final password = _passwordController.text;
     final confirmPassword = _confirmPasswordController.text;
 
-    if (username.length < 3) {
-      setState(() => _errorMessage = 'Логін має містити мінімум 3 символи');
+    if (username.length < 2) {
+      setState(() => _errorMessage = 'Логін має містити мінімум 2 символи');
       return;
     }
-    if (!RegExp(r'^[\w\s\u0027\u2019-]+$').hasMatch(username)) {
-      setState(() => _errorMessage = 'Логін містить недозволені символи');
-      return;
-    }
-    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+    if (email.isNotEmpty && !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
       setState(() => _errorMessage = 'Введіть коректний email');
       return;
     }
-    if (password.length < 6) {
-      setState(() => _errorMessage = 'Пароль має містити мінімум 6 символів');
-      return;
-    }
-    if (!RegExp(r'[A-ZА-ЯІЇЄ]').hasMatch(password) ||
-        !RegExp(r'[a-zа-яіїє]').hasMatch(password) ||
-        !RegExp(r'\d').hasMatch(password)) {
-      setState(() => _errorMessage = 'Пароль має містити велику, малу літеру та цифру');
-      return;
-    }
-    if (password.toLowerCase().contains(username.toLowerCase())) {
-      setState(() => _errorMessage = 'Пароль не повинен містити логін');
+    if (password.length < 4) {
+      setState(() => _errorMessage = 'Пароль має містити мінімум 4 символи');
       return;
     }
     if (confirmPassword != password) {
@@ -112,21 +100,47 @@ class _RegisterScreenState extends State<RegisterScreen> {
           TextField(
             controller: _emailController,
             keyboardType: TextInputType.emailAddress,
-            decoration: const InputDecoration(labelText: 'Email', border: OutlineInputBorder()),
+             decoration: const InputDecoration(
+               labelText: 'Email (необов’язково)',
+               border: OutlineInputBorder(),
+             ),
           ),
           const SizedBox(height: 16),
           TextField(
             controller: _passwordController,
-            obscureText: true,
-            decoration: const InputDecoration(labelText: 'Пароль', border: OutlineInputBorder()),
+            obscureText: !_showPassword,
+            decoration: InputDecoration(
+              labelText: 'Пароль',
+              border: const OutlineInputBorder(),
+              suffixIcon: IconButton(
+                onPressed: () => setState(() => _showPassword = !_showPassword),
+                icon: Icon(
+                  _showPassword ? Icons.visibility_off : Icons.visibility,
+                ),
+                tooltip: _showPassword ? 'Сховати пароль' : 'Показати пароль',
+              ),
+            ),
           ),
           const SizedBox(height: 16),
           TextField(
             controller: _confirmPasswordController,
-            obscureText: true,
-            decoration: const InputDecoration(
+            obscureText: !_showConfirmPassword,
+            decoration: InputDecoration(
               labelText: 'Підтвердження пароля',
-              border: OutlineInputBorder(),
+              border: const OutlineInputBorder(),
+              suffixIcon: IconButton(
+                onPressed: () => setState(
+                  () => _showConfirmPassword = !_showConfirmPassword,
+                ),
+                icon: Icon(
+                  _showConfirmPassword
+                      ? Icons.visibility_off
+                      : Icons.visibility,
+                ),
+                tooltip: _showConfirmPassword
+                    ? 'Сховати пароль'
+                    : 'Показати пароль',
+              ),
             ),
           ),
           if (_errorMessage != null) ...[
