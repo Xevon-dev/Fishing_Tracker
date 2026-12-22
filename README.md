@@ -133,28 +133,6 @@ flutter run -d DEVICE_ID
 
 Під час `flutter run`: `r` – hot reload, `R` – повний перезапуск застосунку, `q` – завершення. Для зупинки backend натисніть `Ctrl+C` у його терміналі.
 
-## Імпорт водойм у базу
-
-Довідник містить **12 346 GeoJSON-об’єктів**. Після виконання міграцій запустіть імпорт із папки `backend`. Якщо сервер уже працює, відкрийте окремий термінал:
-
-**Windows:**
-
-```powershell
-.\.venv\Scripts\python.exe manage.py import_water_bodies
-```
-
-**macOS / Linux:**
-
-```bash
-.venv/bin/python manage.py import_water_bodies
-```
-
-Команда читає `backend/fishing/data/water_bodies_lviv.geojson`, створює або оновлює записи за OSM ID та зберігає геометрію і властивості. Її не потрібно запускати перед кожним стартом сервера.
-
-Наразі карта Flutter читає локальний файл `assets/geojson/water_bodies_lviv.geojson`. Імпорт у таблицю `WaterBody` заповнює серверний довідник; отримання цих водойм через API ще не підключене.
-
-Джерело даних: [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ліцензія ODbL.
-
 ## Перевірки
 
 Із кореня проєкту:
