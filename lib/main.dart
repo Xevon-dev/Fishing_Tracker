@@ -160,7 +160,10 @@ class _MainScreenState extends State<MainScreen> {
 
     switch (selectedIndex) {
       case 0:
-        return HomeScreen(username: widget.username);
+        return HomeScreen(
+          username: widget.username,
+          onSessionFinished: () => setState(() => selectedIndex = 2),
+        );
       case 1:
         final session = _activeFishingStore.session;
         if (session == null) {
@@ -171,6 +174,7 @@ class _MainScreenState extends State<MainScreen> {
           tackleSets: _activeFishingStore.tackleSets,
           waterPolygons: _activeFishingStore.waterPolygons,
           showScaffold: false,
+          onFinished: () => setState(() => selectedIndex = 2),
         );
       case 2:
         return const SessionsScreen();

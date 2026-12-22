@@ -112,7 +112,7 @@ class _TackleDetailsScreenState extends State<TackleDetailsScreen> {
           ...widget.casts.map(
             (cast) => ExpansionTile(
               leading: const Icon(Icons.near_me_outlined),
-              title: Text('${_time(cast.castAt)} — ${cast.directionHour} год.'),
+              title: Text('${_time(cast.castAt)} – ${cast.directionHour} год.'),
               subtitle: const Text('Закид комплекту'),
               children: [
                 if (cast.parameterSnapshot.isEmpty)

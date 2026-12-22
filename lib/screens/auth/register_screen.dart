@@ -40,7 +40,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       setState(() => _errorMessage = 'Логін має містити мінімум 2 символи');
       return;
     }
-    if (email.isNotEmpty && !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
       setState(() => _errorMessage = 'Введіть коректний email');
       return;
     }
@@ -101,7 +101,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             controller: _emailController,
             keyboardType: TextInputType.emailAddress,
              decoration: const InputDecoration(
-               labelText: 'Email (необов’язково)',
+               labelText: 'Email',
                border: OutlineInputBorder(),
              ),
           ),

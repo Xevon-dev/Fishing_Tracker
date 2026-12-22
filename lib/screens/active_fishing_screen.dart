@@ -21,6 +21,7 @@ class ActiveFishingScreen extends StatelessWidget {
   final List<Polygon<String>> waterPolygons;
   final bool showScaffold;
   final FishingSessionRecord? historicalRecord;
+  final VoidCallback? onFinished;
 
   const ActiveFishingScreen({
     super.key,
@@ -29,6 +30,7 @@ class ActiveFishingScreen extends StatelessWidget {
     this.waterPolygons = const [],
     this.showScaffold = true,
     this.historicalRecord,
+    this.onFinished,
   });
 
   List<TackleSet> get _displayTackleSets => historicalRecord?.tackleSets ??
@@ -164,7 +166,8 @@ class ActiveFishingScreen extends StatelessWidget {
       return Column(
         children: [
           Expanded(child: content),
-          if (historicalRecord == null) _neighborNotesButton(context),
+          if (historicalRecord == null)
+            _neighborNotesBar(context),
         ],
       );
     }
@@ -184,22 +187,26 @@ class ActiveFishingScreen extends StatelessWidget {
         ],
       ),
       body: content,
-      floatingActionButton: historicalRecord == null
-          ? FloatingActionButton.small(
-              onPressed: () => _openNeighborNoteSheet(context),
-              child: const Icon(Icons.add),
-            )
+      bottomNavigationBar: historicalRecord == null
+          ? _neighborNotesBar(context)
           : null,
     );
   }
 
-  Widget _neighborNotesButton(BuildContext context) {
-    return Align(
-      alignment: Alignment.centerRight,
-      child: ElevatedButton.icon(
-        onPressed: () => _openNeighborNoteSheet(context),
-        icon: const Icon(Icons.add),
-        label: const Text('Нотатки про сусідів'),
+  Widget _neighborNotesBar(BuildContext context) {
+    return SafeArea(
+      top: false,
+      child: Align(
+        alignment: Alignment.centerLeft,
+        heightFactor: 1,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+          child: ElevatedButton.icon(
+            onPressed: () => _openNeighborNoteSheet(context),
+            icon: const Icon(Icons.add),
+            label: const Text('Нотатки про сусідів'),
+          ),
+        ),
       ),
     );
   }
@@ -402,8 +409,10 @@ class ActiveFishingScreen extends StatelessWidget {
       );
       return;
     }
-    if (showScaffold && context.mounted) {
-      Navigator.of(context).pop();
+    if (onFinished != null && context.mounted) {
+      onFinished!();
+    } else if (showScaffold && context.mounted) {
+      Navigator.of(context).pop(true);
     }
   }
 
@@ -456,7 +465,7 @@ class ActiveFishingScreen extends StatelessWidget {
                         point: LatLng(session.latitude, session.longitude),
                         width: 70,
                         height: 62,
-                        alignment: Alignment.topCenter,
+                         alignment: Alignment.topCenter,
                         child: const Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -495,7 +504,7 @@ class ActiveFishingScreen extends StatelessWidget {
                           point: LatLng(note.latitude, note.longitude),
                           width: 100,
                           height: 64,
-                          alignment: Alignment.topCenter,
+                           alignment: Alignment.topCenter,
                           child: GestureDetector(
                             onTap: () => _showNeighborNote(context, note),
                             child: Column(
@@ -524,11 +533,6 @@ class ActiveFishingScreen extends StatelessWidget {
                       }),
                     ],
                   ),
-                  ExpandableAttributionLayer(
-                    expandedBuilder: (context) => const Text(
-                      '© OpenStreetMap contributors',
-                    ),
-                  ),
                 ],
               ),
             ),
@@ -543,97 +547,123 @@ class ActiveFishingScreen extends StatelessWidget {
     BuildContext context,
     NeighborNote note,
   ) async {
-    final nameController = TextEditingController(text: note.neighborName);
-    final textController = TextEditingController(text: note.text);
-
-    final action = await showDialog<String>(
+    await showDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(note.neighborName),
-        content: Text(note.text.isEmpty ? 'Нотатка порожня' : note.text),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, 'delete'),
-            child: const Text('Видалити'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(dialogContext, 'edit'),
-            child: const Text('Редагувати'),
-          ),
-        ],
-      ),
+      builder: (_) => _NeighborNoteEditDialog(note: note),
     );
+  }
+}
 
-    if (!context.mounted) {
-      nameController.dispose();
-      textController.dispose();
-      return;
+class _NeighborNoteEditDialog extends StatefulWidget {
+  final NeighborNote note;
+
+  const _NeighborNoteEditDialog({required this.note});
+
+  @override
+  State<_NeighborNoteEditDialog> createState() =>
+      _NeighborNoteEditDialogState();
+}
+
+class _NeighborNoteEditDialogState extends State<_NeighborNoteEditDialog> {
+  late final TextEditingController _nameController;
+  late final TextEditingController _textController;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController = TextEditingController(text: widget.note.neighborName);
+    _textController = TextEditingController(text: widget.note.text);
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _textController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      await ActiveFishingStore.instance.updateNeighborNote(
+        NeighborNote(
+          id: widget.note.id,
+          neighborName: _nameController.text.trim(),
+          text: _textController.text.trim(),
+          latitude: widget.note.latitude,
+          longitude: widget.note.longitude,
+          createdAt: widget.note.createdAt,
+        ),
+      );
+      if (mounted) Navigator.pop(context);
+    } catch (exception) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не вдалося зберегти нотатку: $exception')),
+      );
     }
+  }
 
-    if (action == 'delete') {
-      try {
-        await ActiveFishingStore.instance.removeNeighborNote(note.id);
-      } catch (exception) {
-        if (!context.mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Не вдалося видалити нотатку: $exception')),
-        );
-      }
-    } else if (action == 'edit') {
-      await showDialog<void>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('Редагувати нотатку'),
-          content: Column(
+  Future<void> _delete() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      await ActiveFishingStore.instance.removeNeighborNote(widget.note.id);
+      if (mounted) Navigator.pop(context);
+    } catch (exception) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не вдалося видалити нотатку: $exception')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Редагувати нотатку'),
+      content: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.35,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
-                controller: nameController,
+                controller: _nameController,
+                enabled: !_saving,
                 decoration: const InputDecoration(labelText: 'Назва сусіда'),
               ),
               TextField(
-                controller: textController,
+                controller: _textController,
+                enabled: !_saving,
+                minLines: 1,
                 maxLines: 4,
                 decoration: const InputDecoration(labelText: 'Нотатка'),
               ),
             ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Скасувати'),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                try {
-                  await ActiveFishingStore.instance.updateNeighborNote(
-                    NeighborNote(
-                      id: note.id,
-                      neighborName: nameController.text.trim(),
-                      text: textController.text.trim(),
-                      latitude: note.latitude,
-                      longitude: note.longitude,
-                      createdAt: note.createdAt,
-                    ),
-                  );
-                  if (dialogContext.mounted) Navigator.pop(dialogContext);
-                } catch (exception) {
-                  if (!dialogContext.mounted) return;
-                  ScaffoldMessenger.of(dialogContext).showSnackBar(
-                    SnackBar(
-                      content: Text('Не вдалося зберегти нотатку: $exception'),
-                    ),
-                  );
-                }
-              },
-              child: const Text('Зберегти'),
-            ),
-          ],
         ),
-      );
-    }
-
-    nameController.dispose();
-    textController.dispose();
+      ),
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : _delete,
+          child: const Text('Видалити'),
+        ),
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.pop(context),
+          child: const Text('Скасувати'),
+        ),
+        ElevatedButton(
+          onPressed: _saving ? null : _save,
+          child: Text(_saving ? 'Збереження...' : 'Зберегти'),
+        ),
+      ],
+    );
   }
 }

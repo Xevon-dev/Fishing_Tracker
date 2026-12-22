@@ -106,6 +106,9 @@ class _NeighborPointPickerScreenState extends State<NeighborPointPickerScreen> {
             options: MapOptions(
               initialCenter: widget.myPoint,
               initialZoom: widget.initialZoom,
+              interactionOptions: const InteractionOptions(
+                flags: InteractiveFlag.all,
+              ),
               onTap: (_, point) {
                 if (_isInsideWater(point)) {
                   ScaffoldMessenger.of(context).showSnackBar(
@@ -189,7 +192,7 @@ class _NeighborPointPickerScreenState extends State<NeighborPointPickerScreen> {
                       point: _neighborPoint!,
                       width: 100,
                       height: 60,
-                      alignment: Alignment.topCenter,
+                       alignment: Alignment.topCenter,
                       child: Column(
                         children: [
                           Icon(Icons.location_pin, color: widget.neighborColor, size: 38),
@@ -206,7 +209,7 @@ class _NeighborPointPickerScreenState extends State<NeighborPointPickerScreen> {
             bottom: 20,
             child: ConstrainedBox(
               constraints: BoxConstraints(
-                maxHeight: MediaQuery.sizeOf(context).height * 0.48,
+                  maxHeight: MediaQuery.sizeOf(context).height * 0.36,
               ),
               child: SingleChildScrollView(
                 padding: EdgeInsets.only(

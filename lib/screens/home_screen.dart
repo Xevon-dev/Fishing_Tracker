@@ -5,8 +5,9 @@ import 'map_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final String? username;
+  final VoidCallback? onSessionFinished;
 
-  const HomeScreen({super.key, this.username});
+  const HomeScreen({super.key, this.username, this.onSessionFinished});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -29,6 +30,15 @@ class _HomeScreenState extends State<HomeScreen> {
     final username = await ApiService().getUsername();
     if (!mounted || username == null || username.isEmpty) return;
     setState(() => _username = username);
+  }
+
+  Future<void> _openMap() async {
+    final finished = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => const MapScreen()),
+    );
+    if (finished == true && mounted) {
+      widget.onSessionFinished?.call();
+    }
   }
 
   @override
@@ -58,13 +68,7 @@ class _HomeScreenState extends State<HomeScreen> {
             width: double.infinity,
             height: 82,
             child: ElevatedButton(
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const MapScreen(),
-                  ),
-                );
-              },
+              onPressed: _openMap,
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.blue,
                 foregroundColor: Colors.white,

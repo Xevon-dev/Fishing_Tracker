@@ -237,7 +237,7 @@ class _MapScreenState extends State<MapScreen> {
     final session = store.session;
     if (session == null) return;
 
-    Navigator.of(context).push(
+    final finished = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => ActiveFishingScreen(
           session: session,
@@ -246,6 +246,9 @@ class _MapScreenState extends State<MapScreen> {
         ),
       ),
     );
+    if (finished == true && mounted) {
+      Navigator.of(context).pop(true);
+    }
   }
 
   Future<void> _chooseTackleSet() async {
@@ -401,7 +404,7 @@ class _MapScreenState extends State<MapScreen> {
                       point: _fishingPoint!,
                       width: 48,
                       height: 48,
-                      alignment: Alignment.topCenter,
+                       alignment: Alignment.topCenter,
                       child: const Icon(
                         Icons.location_pin,
                         color: Colors.red,
@@ -410,11 +413,6 @@ class _MapScreenState extends State<MapScreen> {
                     ),
                   ],
                 ),
-              ExpandableAttributionLayer(
-                expandedBuilder: (context) => const Text(
-                  '© OpenStreetMap contributors',
-                ),
-              ),
             ],
           ),
           Positioned(
@@ -472,12 +470,6 @@ class _MapScreenState extends State<MapScreen> {
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              'Точка вибрана: '
-                              '${_fishingPoint!.latitude.toStringAsFixed(5)}, '
-                              '${_fishingPoint!.longitude.toStringAsFixed(5)}',
-                            ),
-                            const SizedBox(height: 8),
                             ElevatedButton(
                               onPressed: _chooseTackleSet,
                               child: Text(

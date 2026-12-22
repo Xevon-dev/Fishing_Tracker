@@ -119,7 +119,7 @@ class ClockHourPicker extends StatelessWidget {
     required this.onChanged,
   });
 
-  static const hours = [9, 10, 11, 12, 13, 14, 15];
+  static const hours = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12];
 
   int _hourFromOffset(Offset offset, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
@@ -131,7 +131,7 @@ class ClockHourPicker extends StatelessWidget {
     var nearestDistance = double.infinity;
 
     for (final hour in hours) {
-      final targetAngle = math.pi + (hour - 9) * math.pi / 6;
+        final targetAngle = (hour % 12) * math.pi / 6 - math.pi / 2;
       final distance = (math.atan2(
         math.sin(tapAngle - targetAngle),
         math.cos(tapAngle - targetAngle),
@@ -168,7 +168,7 @@ class _ClockPainter extends CustomPainter {
   const _ClockPainter(this.selectedHour);
 
   Offset _pointForHour(int hour, Offset center, double radius) {
-    final angle = math.pi + (hour - 9) * math.pi / 6;
+    final angle = (hour % 12) * math.pi / 6 - math.pi / 2;
     return Offset(
       center.dx + math.cos(angle) * radius,
       center.dy + math.sin(angle) * radius,
@@ -192,8 +192,8 @@ class _ClockPainter extends CustomPainter {
       ..strokeWidth = 3;
     canvas.drawArc(
       Rect.fromCircle(center: center, radius: radius),
-      math.pi,
-      -math.pi,
+      0,
+      math.pi * 2,
       false,
       directionPaint,
     );

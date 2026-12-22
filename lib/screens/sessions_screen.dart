@@ -71,8 +71,8 @@ class SessionsScreen extends StatelessWidget {
                     leading: const Icon(Icons.history),
                     title: Text(record.session.waterName),
                     subtitle: Text(
-                      '${record.tackleSets.length} комплектів · '
-                      '${record.catches.length} уловів',
+                      '${record.catches.length} уловів · '
+                      '${record.tackleSets.length} комплекти',
                     ),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
